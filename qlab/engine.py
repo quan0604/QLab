@@ -16,6 +16,7 @@ _NS_PER_DAY = np.int64(86_400 * 1_000_000_000)
 @dataclass(frozen=True)
 class Outcomes:
     bar_time: pd.DatetimeIndex
+    entry_time: pd.DatetimeIndex
     r_long: np.ndarray
     r_short: np.ndarray
     exit_long: pd.DatetimeIndex
@@ -119,6 +120,7 @@ def build_outcomes(
     n_bars = len(bars)
 
     bar_time = pd.DatetimeIndex(bars["time"])
+    entry_time_ns = np.full(n_bars, np.iinfo(np.int64).min, dtype=np.int64)
     r_long = np.full(n_bars, np.nan, dtype=np.float64)
     r_short = np.full(n_bars, np.nan, dtype=np.float64)
     exit_long_ns = np.full(n_bars, np.iinfo(np.int64).min, dtype=np.int64)
@@ -128,6 +130,7 @@ def build_outcomes(
         empty_exits = pd.DatetimeIndex(pd.to_datetime(exit_long_ns, utc=True))
         return Outcomes(
             bar_time=bar_time,
+            entry_time=empty_exits.copy(),
             r_long=r_long,
             r_short=r_short,
             exit_long=empty_exits,
@@ -214,16 +217,19 @@ def build_outcomes(
             m_tp,
         )
 
+        entry_time_ns[i] = m1_ns[entry_idx]
         r_long[i] = rl
         exit_long_ns[i] = m1_ns[ex_l]
         r_short[i] = rs
         exit_short_ns[i] = m1_ns[ex_s]
 
+    entry_time = pd.DatetimeIndex(pd.to_datetime(entry_time_ns, utc=True))
     exit_long = pd.DatetimeIndex(pd.to_datetime(exit_long_ns, utc=True))
     exit_short = pd.DatetimeIndex(pd.to_datetime(exit_short_ns, utc=True))
 
     return Outcomes(
         bar_time=bar_time,
+        entry_time=entry_time,
         r_long=r_long,
         r_short=r_short,
         exit_long=exit_long,

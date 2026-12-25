@@ -57,6 +57,7 @@ def test_reproducible_with_same_seed() -> None:
     r_short = rng.normal(0.0, 1.0, size=len(times))
     outcomes = Outcomes(
         bar_time=times,
+        entry_time=times,
         r_long=r_long,
         r_short=r_short,
         exit_long=times + pd.Timedelta(minutes=30),
@@ -95,6 +96,7 @@ def test_planted_edge_exceeds_p95() -> None:
 
     outcomes = Outcomes(
         bar_time=times,
+        entry_time=times,
         r_long=r_long,
         r_short=r_short,
         exit_long=times + pd.Timedelta(minutes=30),
@@ -121,6 +123,7 @@ def test_pure_noise_20_configs_does_not_exceed_p95() -> None:
     r_short = rng.normal(0.0, 1.0, size=len(times))
     outcomes = Outcomes(
         bar_time=times,
+        entry_time=times,
         r_long=r_long,
         r_short=r_short,
         exit_long=times + pd.Timedelta(minutes=30),

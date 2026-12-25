@@ -29,14 +29,24 @@ def _make_outcomes(
     exit_long: list[str],
     r_short: list[float] | None = None,
     exit_short: list[str] | None = None,
+    entry_times: list[str] | None = None,
 ) -> Outcomes:
     n = len(bar_times)
     if r_short is None:
         r_short = [np.nan] * n
     if exit_short is None:
         exit_short = ["NaT"] * n
+    bt_idx = pd.DatetimeIndex([pd.Timestamp(t, tz="UTC") for t in bar_times])
+    et_idx = (
+        bt_idx
+        if entry_times is None
+        else pd.DatetimeIndex(
+            [pd.NaT if e == "NaT" else pd.Timestamp(e, tz="UTC") for e in entry_times]
+        )
+    )
     return Outcomes(
-        bar_time=pd.DatetimeIndex([pd.Timestamp(t, tz="UTC") for t in bar_times]),
+        bar_time=bt_idx,
+        entry_time=et_idx,
         r_long=np.asarray(r_long, dtype=np.float64),
         r_short=np.asarray(r_short, dtype=np.float64),
         exit_long=pd.DatetimeIndex(
@@ -46,6 +56,23 @@ def _make_outcomes(
             [pd.NaT if e == "NaT" else pd.Timestamp(e, tz="UTC") for e in exit_short]
         ),
     )
+
+
+def test_select_trades_uses_entry_time_for_time_and_day_limit() -> None:
+    # Signal bar at 2022-01-03 23:45 enters at 2022-01-04 00:00 (new UTC day!)
+    # Signal bars at 09:00 and 11:00 on 2022-01-04 enter on 2022-01-04 -> total 3 entries on 2022-01-04
+    outcomes = _make_outcomes(
+        bar_times=["2022-01-03 23:45", "2022-01-04 09:00", "2022-01-04 11:00"],
+        entry_times=["2022-01-04 00:00", "2022-01-04 09:15", "2022-01-04 11:15"],
+        r_long=[1.0, 1.0, 1.0],
+        exit_long=["2022-01-04 00:30", "2022-01-04 09:45", "2022-01-04 11:45"],
+    )
+    sig = np.array([1, 1, 1], dtype=np.int8)
+    mask = np.array([True, True, True], dtype=bool)
+    trades = select_trades(sig, outcomes, mask, max_per_day=2)
+    assert len(trades.r) == 2
+    assert trades.time[0] == pd.Timestamp("2022-01-04 00:00", tz="UTC")
+    assert trades.time[1] == pd.Timestamp("2022-01-04 09:15", tz="UTC")
 
 
 def test_no_overlap() -> None:

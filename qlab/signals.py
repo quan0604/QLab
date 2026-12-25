@@ -61,9 +61,9 @@ def _compute_asia_ranges(
 
     m1_utc_day = _date_ord(m1_time)
     m1_lon = m1_time.tz_convert(_LONDON)
-    in_asia = m1_lon.hour < 8
-    # Since London is UTC+0 or UTC+1, every M1 with utc_hour >= 0 and lon_hour < 8
-    # lies strictly inside [00:00 UTC, 08:00 Europe/London) for that UTC day.
+    in_asia = (m1_lon.hour < 8) & (_date_ord(m1_lon) == m1_utc_day)
+    # In summer (BST = UTC+1), 23:00-23:59 UTC is 00:00-00:59 London next day;
+    # requiring _date_ord(m1_lon) == m1_utc_day prevents leaking it into Asia range.
     m1_asia_df = pd.DataFrame(
         {
             "day": m1_utc_day[in_asia],

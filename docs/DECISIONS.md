@@ -43,3 +43,26 @@ Ghi nối tiếp các quyết định đã chốt. Mục mới thêm ở cuối,
    `spread_by_hour` gồm 24 giá trị UTC (0–23) từ trung vị spread tick 2026 × 1.25.
 4. Tag `rules-frozen` gắn trên `dev` sau review Task 6, trước khi chạy dữ liệu
    thị trường thật.
+
+## 7. Merge `dev` → `main` tại `805071d`
+
+- Ngày 2026-12-25: merge `dev` → `main` tại commit `805071d` theo duyệt trực
+  tiếp của PO (`"merge vaof main di"`).
+- Từ đợt sửa sau `805071d`, mọi đợt merge vào `main` mở PR `dev` → `main` để
+  người review kiểm tra trước khi PO duyệt merge.
+
+## 8. Sửa lỗi A.1–A.4 và B.5–B.8 sau `rules-frozen` (trước khi chạy dữ liệu thật)
+
+- Sửa các lỗi kỹ thuật A.1–A.4 (Đợt 1, commit `ae6c6f2`) và B.5–B.8 (Đợt 2)
+  theo báo cáo review `QLAB_REVIEW_805071d.md` *trước khi chạy bất kỳ dữ liệu
+  thị trường thật nào*:
+  - A.1: chặn rò rỉ nến M1 `23:00–23:59 UTC` mùa hè vào biên Á (`asia`).
+  - A.2/A.3: bổ sung `entry_time` vào `Outcomes`; thống nhất `select_trades`,
+    `luck`, và lọc phiên/khung `[trade_start, trade_end)` theo `entry_time`.
+  - A.4: thêm `require_nonzero_costs()` chặn chi phí placeholder `0.0`.
+  - B.5: ghi báo cáo đầy đủ V1, V2, V3 ra `docs/reports/`.
+  - B.6: khóa chạy lại V3 và đối chiếu file unlock đã commit trong git.
+  - B.7: thêm helper xuất giá `entry, sl, tp, exit` và CLI `python -m qlab.run v0`.
+  - B.8: thêm `requirements.txt`.
+- **Không đổi** `docs/rules.md`, `configs/gates.yaml`, `configs/space.yaml`
+  (giữ nguyên tag `rules-frozen`).
