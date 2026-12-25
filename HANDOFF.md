@@ -2,25 +2,29 @@
 
 ## Task hiện tại
 
-Task 2 (code xong, `Chờ PO` dữ liệu M1 thật), **Task 3 Xong** (`6cbfae7`),
-**Task 4 Xong** (`808e052` + fix biên `entry_idx >= cand_cutoff`). Chuyển sang
-**Task 5** (tín hiệu và bộ lọc). Chưa merge `main`.
+Task 5 (tín hiệu và bộ lọc) đã triển khai trên `dev` (từ `50e6148`), trạng thái
+**Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tech Lead review Task 2–4: đúng phạm vi, không file thừa, không lộ dữ liệu,
-  đúng 2 nhánh `main`/`dev`.
-- Phát hiện và vá 1 edge case trong `qlab/engine.py`: nếu nến vào mở lúc/sau
-  `20:00 UTC` (`entry_idx >= cand_cutoff`) thì bỏ qua (`nan`/`NaT`), tránh trả
-  về `exit_time < entry_time`. Thêm test hồi quy tương ứng.
-- Chạy `python -m pytest -v`: **35 passed**; tick `PLAN.md`, cập nhật
-  `STATUS.md` và push `origin/dev`.
+- Tạo `qlab/signals.py`:
+  - `Context.build(m1, tf)`: resample `tf` & `H1`, tính chỉ báo (`atr`, `rsi`,
+    `ema50`, `ema200`, `bollinger(20, 2)`, `donchian(20)`, `day_vwap`), biên Á
+    `[00:00 UTC, 08:00 London)`, NY ORB `[09:30, 10:00) NY`, High/Low ngày cắt
+    `17:00 NY`, map H1 đã đóng mới nhất (`h1_close <= bar_close`) — không nhìn trước.
+  - `trigger(name, ctx)` (`int8`, `+1/-1/0`) cho cả 8 trigger: `asia`, `nyorb`,
+    `sweep`, `donchian`, `squeeze`, `rsi`, `vwap`, `pullback`.
+  - `trend_ok(name, ctx, direction)` (`none`, `ema_h1`, `vwap`) và
+    `vol_ok(name, ctx)` (`none`, `atr`).
+- Tạo `tests/test_signals.py` (unit test cả 8 trigger + bộ lọc + 50 cuts × 2
+  khung `test_no_lookahead`). TDD: FAIL (`ModuleNotFoundError`) →
+  `python -m pytest -q`: **145 passed in 12.09s**.
 
 ## Việc kế tiếp
 
-1. Giao brief **Task 5** (`qlab/signals.py`, `tests/test_signals.py`) trên `dev`.
-2. Sau Task 5 là **Task 6** (`space.py`, `metrics.py`, `space.yaml`), review
-   đối chiếu toàn bộ luật rồi gắn tag `rules-frozen`.
+1. Tech Lead review Task 5 trên nhánh `dev`.
+2. Sau khi đạt, chuyển sang **Task 6** (`space.py`, `metrics.py`, `space.yaml`),
+   review đối chiếu rồi gắn tag `rules-frozen`.
 
 ## Đang chờ PO
 
