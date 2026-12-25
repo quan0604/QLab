@@ -2,35 +2,38 @@
 
 ## Task hiện tại
 
-Task 0 đã **Xong** (reviewed trên `dev`, commit `73d9ec420bad`). Chuyển sang
-**Task 1** (khung dự án và khóa dữ liệu). Chưa merge `main`.
+Task 1 (khung dự án và khóa dữ liệu) đã triển khai xong trên `dev`, trạng thái
+**Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tech Lead review Task 0 đạt: đúng 2 nhánh `main`/`dev`, không file thừa,
-  không lộ dữ liệu/secret, `tools/` byte-identical với `ac86e68` (`6ed12c86c6f3`,
-  `383684a21c08`), `20891f4` ghi rõ "không tìm thấy" hàm chấm R.
-- Sửa lỗi wording trong `docs/DECISIONS.md` (`commission_per_oz`: khứ hồi,
-  bỏ chữ "(một chiều)" mâu thuẫn).
+- Tạo `qlab/data.py` (namespace package Python 3.11+, không tạo `__init__.py`):
+  `Split`, `LockedSplit`, `Bars`, `load(split, root, unlock=None)` đọc
+  `root / "data" / "m1.parquet"`.
+  - `DISCOVERY`: `[2018-01-01, 2023-01-01)` UTC, cho warmup trước 2018, chặn `>= 2023-01-01`.
+  - `VALIDATION`: `[2023-01-01, 2026-01-01)` UTC, bắt buộc `unlock` JSON có
+    `"ids"` là list 1..20 chuỗi không rỗng, cho warmup trước 2023, chặn `>= 2026-01-01`.
+  - `HOLDOUT`: luôn `raise LockedSplit`.
+- Tạo `tests/test_data.py` (8 test cases, fixture 2017–2026 trong `tmp_path`).
+  TDD: `pytest` FAIL (`ModuleNotFoundError: No module named 'qlab'`) →
+  `python -m pytest tests/test_data.py -v` **8 passed**.
+- Tạo `docs/rules.md` (chép nguyên **Global Constraints**, **Luật tín hiệu**,
+  **Chi phí và khớp lệnh** từ `PLAN.md`).
+- Tạo `configs/gates.yaml` đúng ngưỡng V1/V2/V3 trong `PLAN.md`.
 
 ## Việc kế tiếp
 
-1. Giao brief Task 1 cho agent triển khai trên nhánh `dev`: tạo
-   `qlab/data.py`, `tests/test_data.py`, `docs/rules.md`, `configs/gates.yaml`.
-2. Theo vòng: test FAIL → cài đặt → `pytest` PASS → review độc lập → commit.
+1. Tech Lead review Task 1 trên nhánh `dev`.
+2. Sau khi đạt, chuyển sang **Task 2** (nhập và kiểm dữ liệu M1).
 
 ## Đang chờ PO
 
-- Xác nhận tài khoản Exness Raw Spread và mức commission XAUUSD thực tế
-  trước Task 4 (Tech Lead đề xuất Raw Spread).
+- Xác nhận tài khoản Exness Raw Spread và mức commission XAUUSD thực tế trước Task 4.
 - Xác minh vị trí tick 2026 và nguồn M1 2017–2025 (Task 2/4).
-- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa nếu còn ảnh hưởng đánh giá.
+- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa.
 
 ## Rủi ro, câu hỏi mở
 
-- `tools/tick_inventory.py` ở `ac86e68` import `parity_schema`
-  (`InvalidData`, `parse_time_ms`) — file này chưa chép theo danh sách Task 0,
-  nên tool chưa chạy độc lập; cần quyết định ở task dùng nó (Task 2/4).
-- Chưa rõ H1/H2 cũ đã xem dữ liệu 2026 chưa; cần xác minh trước khi dùng
-  spread tick 2026 cho `spread_by_hour`.
-- Repo public: mọi commit phải qua kiểm `git status`/`.gitignore` trước.
+- Bare `pytest` không tự thêm `C:\QLab` vào `sys.path`; chạy bằng `python -m pytest`.
+- `tools/tick_inventory.py` ở `ac86e68` import `parity_schema` chưa chép theo Task 0.
+- Repo public: mọi commit phải kiểm `git status`/`.gitignore` trước.
