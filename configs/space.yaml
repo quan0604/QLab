@@ -1,0 +1,34 @@
+triggers:
+  - asia
+  - nyorb
+  - sweep
+  - donchian
+  - squeeze
+  - rsi
+  - vwap
+  - pullback
+trends:
+  - none
+  - ema_h1
+  - vwap
+vols:
+  - none
+  - atr
+sessions:
+  - london
+  - newyork
+  - both
+tfs:
+  - M15
+  - H1
+sls:
+  - 1.5
+  - 2.5
+tps:
+  - 1.5
+  - 2.5
+exclusions:
+  - trigger: nyorb
+    sessions: [london, both]
+  - trigger: vwap
+    trends: [vwap]

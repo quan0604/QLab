@@ -2,29 +2,28 @@
 
 ## Task hiện tại
 
-Task 5 (tín hiệu và bộ lọc) đã triển khai trên `dev` (từ `50e6148`), trạng thái
-**Chờ review**. Chưa merge `main`.
+Task 6 (không gian quét, chỉ số, khóa luật) đã triển khai trên `dev` (từ
+`fe09fe5`), trạng thái **Chờ review**. **Chưa merge `main`, chưa gắn tag
+`rules-frozen`.**
 
 ## Đã xong lần này
 
-- Tạo `qlab/signals.py`:
-  - `Context.build(m1, tf)`: resample `tf` & `H1`, tính chỉ báo (`atr`, `rsi`,
-    `ema50`, `ema200`, `bollinger(20, 2)`, `donchian(20)`, `day_vwap`), biên Á
-    `[00:00 UTC, 08:00 London)`, NY ORB `[09:30, 10:00) NY`, High/Low ngày cắt
-    `17:00 NY`, map H1 đã đóng mới nhất (`h1_close <= bar_close`) — không nhìn trước.
-  - `trigger(name, ctx)` (`int8`, `+1/-1/0`) cho cả 8 trigger: `asia`, `nyorb`,
-    `sweep`, `donchian`, `squeeze`, `rsi`, `vwap`, `pullback`.
-  - `trend_ok(name, ctx, direction)` (`none`, `ema_h1`, `vwap`) và
-    `vol_ok(name, ctx)` (`none`, `atr`).
-- Tạo `tests/test_signals.py` (unit test cả 8 trigger + bộ lọc + 50 cuts × 2
-  khung `test_no_lookahead`). TDD: FAIL (`ModuleNotFoundError`) →
-  `python -m pytest -q`: **145 passed in 12.09s**.
+- Tạo `configs/space.yaml`: 8 trigger × 3 trend × 2 vol × 3 session × 2 tf ×
+  2 sl × 2 tp (1.152), loại `(nyorb, london|both)` (-96) và `(vwap, vwap)`
+  (-48) → đúng **1.008** tổ hợp.
+- Tạo `qlab/space.py`: `Config` (property `id`), `all_configs(path=None)`.
+- Tạo `qlab/metrics.py`: `Trades`, `Stats`, `select_trades()` (1 vị thế tại 1
+  thời điểm, tối đa 2 lệnh/ngày UTC, tôn trọng `session_mask` và bỏ `nan`),
+  `summarize()` (`pf`, `e`, `t = e/(std/√n)`, `years_positive`, `max_dd` ghép
+  `risk_per_trade=0.0025`, `total_r_without_best_year`).
+- Tạo `tests/test_space.py` & `tests/test_metrics.py` (10 test mới).
+  TDD: FAIL (`ModuleNotFoundError`) → `python -m pytest -q`: **155 passed**.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 5 trên nhánh `dev`.
-2. Sau khi đạt, chuyển sang **Task 6** (`space.py`, `metrics.py`, `space.yaml`),
-   review đối chiếu rồi gắn tag `rules-frozen`.
+1. Tech Lead review Task 5 & Task 6 đối chiếu `docs/rules.md`, `gates.yaml`,
+   `space.yaml` với code → gắn tag `rules-frozen` trên `dev`.
+2. Sau `rules-frozen`, chuyển sang **Task 7** (V0 — EA mẫu và đối chiếu).
 
 ## Đang chờ PO
 
@@ -36,5 +35,4 @@ Task 5 (tín hiệu và bộ lọc) đã triển khai trên `dev` (từ `50e6148
 
 - `configs/costs.yaml` đang là placeholder (`0.0`); phải điền số thật trước V0/V1.
 - Bare `pytest` chưa tự add `C:\QLab` vào `sys.path`; chạy bằng `python -m pytest`.
-- `tools/tick_inventory.py` import `parity_schema` chưa chép (xử lý khi cần).
 - Repo public: luôn kiểm `git status`/`.gitignore` trước mỗi commit.
