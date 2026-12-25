@@ -9,7 +9,7 @@
 | Task 4: Chi phí và bảng kết cục | Xong | Gemini Helium (Antigravity) | `808e052` | `python -m pytest -v`: 35 passed (đã vá biên `entry_idx >= cand_cutoff` trong `engine.py`); `costs.yaml` đang là placeholder | PO xác nhận commission Raw Spread & tick 2026 trước chạy thật |
 | Task 5: Tín hiệu và bộ lọc | Xong | Gemini Helium (Antigravity) | `fe09fe5` | `python -m pytest -v`: 155 passed (100/100 `test_no_lookahead` PASS); review Tech Lead đạt | — |
 | Task 6: Không gian quét, chỉ số, khóa luật | Xong | Gemini Helium (Antigravity) | `686840c` | `python -m pytest -v`: 155 passed; đối chiếu `rules.md`/`gates.yaml`/`space.yaml` đạt; gắn tag `rules-frozen` trên `dev` | — |
-| Task 7: V0 — EA mẫu và đối chiếu | Chờ review | Gemini Helium (Antigravity) | — | `python -m pytest -q`: 160 passed; đã tạo `mql5/QLab_RefEA.mq5`, `qlab/run.py`, `tests/test_parity.py`, `docs/reports/V0.md`; nhánh `dev` | Tech Lead review Task 7; PO chạy Strategy Tester |
-| Task 8: Thước đo may rủi | Chờ review | Gemini Helium (Antigravity) | — | `python -m pytest -q`: 164 passed; đã tạo `qlab/luck.py`, `tests/test_luck.py`; nhánh `dev` | Tech Lead review Task 8 |
-| Task 9: Chạy V1 | Chưa làm | — | — | — | Task 8 |
+| Task 7: V0 — EA mẫu và đối chiếu | Chờ PO | Gemini Helium (Antigravity) | `80f7968` | `compare()`, `random_entry_check()`, `QLab_RefEA.mq5` (Tester-only), `test_parity.py` PASS (review đạt); template `V0.md` sẵn | PO chạy Strategy Tester 2022 Q4 + xuất M1/CSV |
+| Task 8: Thước đo may rủi | Xong | Gemini Helium (Antigravity) | `fdbdfa9` | `python -m pytest -q`: 164 passed; không lệch luật sau `rules-frozen`; review Tech Lead đạt | — |
+| Task 9: Chạy V1 | Đang làm | — | — | — | Cài `qlab/gates.py`, `tests/test_gates.py`, lệnh `python -m qlab.run v1`, template `V1.md` |
 | Task 10: V2 và V3 | Chưa làm | — | — | — | Task 9; PO duyệt unlock Validation |

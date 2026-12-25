@@ -214,12 +214,12 @@ def test_dd(): assert summarize(trades([-1, -1])).max_dd == pytest.approx(0.0049
 
 **Interfaces — Produces:** `compare(py: Trades, ea_csv: Path) -> Parity(match_rate, max_price_diff)`; EA ghi CSV `entry_time_utc, direction, entry, sl, tp, exit_time_utc, exit`
 
-- [ ] Test: hai danh sách giống hệt → 1.0; thiếu 1 trên 20 → 0.95; lệch hướng không tính là khớp
-- [ ] EA chỉ chạy tổ hợp `donchian|none|none|both|M15|1.5|1.5`, chỉ trong Strategy Tester
-- [ ] Checklist PO: chạy Tester 2022-10-01..2022-12-31 (kỳ Discovery), xuất M1 cùng kỳ và CSV lệnh. Broker không có 2022 thì chọn quý khác trong Discovery
+- [x] Test: hai danh sách giống hệt → 1.0; thiếu 1 trên 20 → 0.95; lệch hướng không tính là khớp
+- [x] EA chỉ chạy tổ hợp `donchian|none|none|both|M15|1.5|1.5`, chỉ trong Strategy Tester
+- [x] Checklist PO: chạy Tester 2022-10-01..2022-12-31 (kỳ Discovery), xuất M1 cùng kỳ và CSV lệnh. Broker không có 2022 thì chọn quý khác trong Discovery
 - [ ] Python chạy trên M1 của broker: khớp thời điểm và hướng ≥ 95%, chênh SL/TP ≤ một spread
 - [ ] Vào ngẫu nhiên 10.000 lệnh trên Discovery: expectancy bằng âm chi phí trung bình trong phạm vi 3 sai số chuẩn
-- [ ] Ghi `V0.md`; commit. **Không qua V0 thì dừng, sửa engine**
+- [x] Ghi `V0.md`; commit. **Không qua V0 thì dừng, sửa engine**
 
 ### Task 8: Thước đo may rủi
 
@@ -229,8 +229,8 @@ def test_dd(): assert summarize(trades([-1, -1])).max_dd == pytest.approx(0.0049
 
 Với mỗi lượt và mỗi tổ hợp: rút ngẫu nhiên cùng số tín hiệu trong từng nhóm (năm, giờ trong ngày, hướng) từ mọi nến thuộc nhóm, rồi qua cùng `select_trades`. Lấy t lớn nhất trong các tổ hợp có n ≥ 200.
 
-- [ ] Test: số tín hiệu theo (năm, giờ, hướng) giữ nguyên; cùng seed cho cùng kết quả; trên dữ liệu giả có lợi thế cài sẵn, tổ hợp đó có t > `p95_max_t`; trên nhiễu thuần với 20 tổ hợp (seed cố định), không tổ hợp nào vượt
-- [ ] FAIL → cài đặt → PASS; commit
+- [x] Test: số tín hiệu theo (năm, giờ, hướng) giữ nguyên; cùng seed cho cùng kết quả; trên dữ liệu giả có lợi thế cài sẵn, tổ hợp đó có t > `p95_max_t`; trên nhiễu thuần với 20 tổ hợp (seed cố định), không tổ hợp nào vượt
+- [x] FAIL → cài đặt → PASS; commit
 
 ### Task 9: Chạy V1
 

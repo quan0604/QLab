@@ -2,32 +2,30 @@
 
 ## Task hiện tại
 
-Task 8 (thước đo may rủi) đã triển khai trên `dev` (tiếp nối sau Task 7
-`80f7968`), trạng thái **Chờ review**. Chưa merge `main`.
+Task 7 (code xong, **`Chờ PO`** chạy Strategy Tester) và **Task 8 Xong**
+(`fdbdfa9`). Chuyển sang **Task 9** (`qlab/gates.py`, `tests/test_gates.py`,
+`qlab.run v1`, `docs/reports/V1.md`). Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tạo `qlab/luck.py`:
-  - `LuckResult(p95_max_t, max_t_per_perm)`.
-  - `permute_signal(signal, bar_time, rng)`: hoán vị không hoàn lại, bảo toàn
-    chính xác số tín hiệu theo `(year_utc, hour_utc, direction)`.
-  - `luck_threshold(configs, outcomes, signals, n_perm=100, seed=0)`: cache
-    nhóm `(year, hour)`, lấy `max(t)` trong các tổ hợp `n >= 200` mỗi lượt,
-    tính `p95_max_t = percentile(95)`.
-- Tạo `tests/test_luck.py` (4 test). TDD: FAIL (`ModuleNotFoundError`) →
-  `python -m pytest -q`: **164 passed in 13.17s**.
+- Tech Lead review Task 7 (`80f7968`) và Task 8 (`fdbdfa9`):
+  - `git diff rules-frozen -- docs/rules.md configs/gates.yaml configs/space.yaml` rỗng.
+  - `QLab_RefEA.mq5` khóa `MQL_TESTER`, cố định 1 tổ hợp, đúng luật DST/ATR/Donchian.
+  - `compare()`, `random_entry_check()`, `permute_signal()`, `luck_threshold()` đúng spec.
+  - `python -m pytest -q`: **164 passed in 13.11s**.
+- Tick `PLAN.md`, cập nhật `STATUS.md` và push `origin/dev`.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 7 & Task 8 trên `dev`.
-2. Tiếp theo là **Task 9** (`qlab/gates.py`, `tests/test_gates.py`,
-   `docs/reports/V1.md`).
+1. Giao brief **Task 9** (cài cổng `gate_v1`/`gate_v2`/`gate_v3` + CLI
+   `python -m qlab.run v1` + template `V1.md`) và **Task 10** (phần code).
+2. Khi PO cung cấp dữ liệu thật + commission và qua **V0**, chạy thật V1 → V2 → V3.
 
 ## Đang chờ PO
 
-- Duyệt merge `dev` → `main` mốc `rules-frozen` (tùy chọn).
-- Chạy Strategy Tester `QLab_RefEA.mq5` kỳ `2022-10-01..2022-12-31` + xuất M1.
+- Chạy Strategy Tester `QLab_RefEA.mq5` kỳ `2022-10-01..2022-12-31` + xuất M1/CSV.
 - Xác nhận commission XAUUSD (Exness Raw Spread), tick 2026 & nguồn M1 2017–2025.
+- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa.
 
 ## Rủi ro, câu hỏi mở
 
