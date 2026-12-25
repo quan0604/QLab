@@ -1,0 +1,19 @@
+# Market data and scratch output (repo is public: never commit real data)
+data/
+tmp/
+
+# Trade / account artifacts
+*.ex5
+*.csv
+!tests/**/*.csv
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.key
+*.token
+
+# Python caches
+__pycache__/
+.pytest_cache/
