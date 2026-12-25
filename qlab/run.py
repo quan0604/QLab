@@ -346,6 +346,49 @@ def _verify_unlock_committed(root: Path, unlock_path: Path) -> None:
         raise LockedSplit(f"Unlock commit not found in git history: {commit!r}")
 
 
+def _write_v0_report(
+    path: Path,
+    parity: Parity,
+    max_allowed_diff: float,
+    rand_check: dict[str, float | bool] | None,
+    passed: bool,
+) -> None:
+    match_ok = parity.match_rate >= 0.95
+    price_ok = parity.max_price_diff <= max_allowed_diff
+    rand_status = "N/A"
+    rand_detail = "—"
+    if rand_check is not None:
+        rand_status = "PASS" if rand_check["within_3se"] else "FAIL"
+        rand_detail = (
+            f"mean_r={rand_check['mean_r']:.4f}, se_r={rand_check['se_r']:.4f}, "
+            f"expected_neg_cost={rand_check['expected_neg_cost']:.4f}"
+        )
+
+    lines = [
+        "# Báo cáo V0 — Đối chiếu EA mẫu và Python Engine",
+        "",
+        f"**Trạng thái:** **{'PASS' if passed else 'FAIL'}**",
+        "",
+        "## Tổ hợp kiểm cố định",
+        "",
+        "`donchian|none|none|both|M15|1.5|1.5`",
+        "",
+        "## Kết quả",
+        "",
+        "| Chỉ tiêu | Ngưỡng | Kết quả | Trạng thái |",
+        "|---|---|---|---|",
+        f"| `match_rate` | `>= 0.95` | `{parity.match_rate:.4f}` | {'PASS' if match_ok else 'FAIL'} |",
+        f"| `max_price_diff` | `<= {max_allowed_diff:.5f}` (1 spread) | `{parity.max_price_diff:.5f}` | {'PASS' if price_ok else 'FAIL'} |",
+        f"| `random_entry_check` | `within_3se == True` | `{rand_detail}` | {rand_status} |",
+        "",
+        "## Kết luận",
+        "",
+        f"- **V0:** **{'PASS' if passed else 'FAIL'}** (yêu cầu đồng thời `match_rate >= 0.95`, `max_price_diff <= 1 spread`, và `random_entry_check` trong `3 SE`).",
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def simulate_trades_with_prices(
     m1: pd.DataFrame,
     tf: str,
@@ -356,7 +399,7 @@ def simulate_trades_with_prices(
     trigger_name: str = "donchian",
     max_per_day: int = 2,
 ) -> tuple[Trades, pd.DataFrame]:
-    """Simulate a single config (default RefEA donchian) and return (Trades, py_prices)."""
+    """Simulate a single config reusing select_trades() and return (Trades, py_prices)."""
     ctx = Context.build(m1, tf)
     raw = trigger(trigger_name, ctx)
     out = build_outcomes(m1, tf, k_sl, m_tp, costs)
@@ -366,6 +409,10 @@ def simulate_trades_with_prices(
     if np.any(valid_et):
         mask[valid_et] = in_session(out.entry_time[valid_et], session)
 
+    trades = select_trades(raw, out, mask, max_per_day=max_per_day)
+    if len(trades.time) == 0:
+        return trades, pd.DataFrame(columns=list(_PRICE_COLS))
+
     m1_sorted = m1.loc[:, ["time", "open", "high", "low", "close"]].copy()
     m1_sorted["time"] = pd.to_datetime(m1_sorted["time"], utc=True)
     m1_sorted = m1_sorted.sort_values("time", kind="mergesort").reset_index(drop=True)
@@ -373,7 +420,6 @@ def simulate_trades_with_prices(
     m1_ns = m1_time_idx.as_unit("ns").asi8
     m1_hour = m1_time_idx.hour.to_numpy(dtype=np.int64)
     m1_open = m1_sorted["open"].to_numpy(dtype=np.float64)
-    m1_close = m1_sorted["close"].to_numpy(dtype=np.float64)
 
     bars = resample(m1_sorted.assign(tick_volume=1.0), tf)
     atr_vals = atr(bars, 14)
@@ -382,47 +428,28 @@ def simulate_trades_with_prices(
     comm_eff = costs.commission_per_oz * costs.mult
 
     entry_ns = out.entry_time.as_unit("ns").asi8
-    exit_long_ns = out.exit_long.as_unit("ns").asi8
-    exit_short_ns = out.exit_short.as_unit("ns").asi8
-    ns_per_day = 86_400 * 1_000_000_000
     nat_ns = np.iinfo(np.int64).min
-
-    times_out: list[int] = []
-    dirs_out: list[int] = []
-    r_out: list[float] = []
-    price_rows: list[tuple[float, float, float, float]] = []
-
-    busy_until_ns = nat_ns
-    current_day = -1
-    day_count = 0
-
+    entry_to_bar: dict[int, int] = {}
     for i in range(len(out.bar_time)):
-        sig = int(raw[i])
-        if sig == 0 or not mask[i]:
-            continue
-        r_val = float(out.r_long[i] if sig > 0 else out.r_short[i])
-        ex_ns = int(exit_long_ns[i] if sig > 0 else exit_short_ns[i])
         t_ns = int(entry_ns[i])
-        if not np.isfinite(r_val) or ex_ns == nat_ns or t_ns == nat_ns:
-            continue
-        if t_ns < busy_until_ns:
-            continue
-        day = t_ns // ns_per_day
-        if day != current_day:
-            current_day = day
-            day_count = 0
-        if day_count >= max_per_day:
-            continue
+        if t_ns != nat_ns and raw[i] != 0 and mask[i]:
+            entry_to_bar[t_ns] = i
 
+    price_rows: list[tuple[float, float, float, float]] = []
+    trade_ns = trades.time.as_unit("ns").asi8
+    for idx in range(len(trade_ns)):
+        t_ns = int(trade_ns[idx])
+        sig = int(trades.direction[idx])
+        r_val = float(trades.r[idx])
+        bar_i = entry_to_bar[t_ns]
         e_idx = int(np.searchsorted(m1_ns, t_ns, side="left"))
         sp = float(spreads[m1_hour[e_idx]])
-        sl_dist = float(k_sl * atr_vals[i])
+        sl_dist = float(k_sl * atr_vals[bar_i])
         comm_r = comm_eff / sl_dist
         if sig > 0:
             entry = float(m1_open[e_idx] + sp)
             sl = entry - sl_dist
             tp = entry + m_tp * sl_dist
-            # Recover exact exit price (TP limit has 1x slip; SL/market exit has 2x slip)
             is_tp = np.isclose(r_val, m_tp - slip - comm_r, atol=1e-9)
             exit_p = tp if is_tp else (r_val + 2.0 * slip + comm_r) * sl_dist + entry
         else:
@@ -431,29 +458,8 @@ def simulate_trades_with_prices(
             tp = entry - m_tp * sl_dist
             is_tp = np.isclose(r_val, m_tp - slip - comm_r, atol=1e-9)
             exit_p = tp if is_tp else entry - (r_val + 2.0 * slip + comm_r) * sl_dist
-
-        times_out.append(t_ns)
-        dirs_out.append(1 if sig > 0 else -1)
-        r_out.append(r_val)
         price_rows.append((entry, sl, tp, float(exit_p)))
-        busy_until_ns = ex_ns
-        day_count += 1
 
-    _ = m1_close
-    if not times_out:
-        trades = Trades(
-            time=pd.DatetimeIndex([], tz="UTC"),
-            direction=np.array([], dtype=np.int8),
-            r=np.array([], dtype=np.float64),
-        )
-        prices = pd.DataFrame(columns=list(_PRICE_COLS))
-        return trades, prices
-
-    trades = Trades(
-        time=pd.DatetimeIndex(pd.to_datetime(np.asarray(times_out, dtype=np.int64), utc=True)),
-        direction=np.asarray(dirs_out, dtype=np.int8),
-        r=np.asarray(r_out, dtype=np.float64),
-    )
     prices = pd.DataFrame(price_rows, columns=list(_PRICE_COLS))
     return trades, prices
 
@@ -465,8 +471,11 @@ def run_v0(
     source_tz: str = "UTC",
     spread_file: Path | None = None,
     tol_minutes: int = 1,
-) -> Parity:
-    """Run V0 parity comparison for fixed RefEA config donchian|none|none|both|M15|1.5|1.5."""
+    report_out: Path | None = None,
+    random_n_trades: int = 10_000,
+    seed: int = 0,
+) -> tuple[Parity, bool, dict[str, float | bool] | None]:
+    """Run V0 parity comparison + random_entry_check and write V0 report."""
     root_path = Path(root)
     costs = load_costs(root_path / "configs" / "costs.yaml")
     if spread_file is not None:
@@ -476,6 +485,7 @@ def run_v0(
             commission_per_oz=costs.commission_per_oz,
             slip_r=costs.slip_r,
             mult=costs.mult,
+            account_type=costs.account_type,
         )
     require_nonzero_costs(costs)
 
@@ -488,7 +498,36 @@ def run_v0(
     py_trades, py_prices = simulate_trades_with_prices(
         df, tf="M15", k_sl=1.5, m_tp=1.5, costs=costs, session="both", trigger_name="donchian"
     )
-    return compare(py_trades, Path(ea_csv), py_prices=py_prices, tol_minutes=tol_minutes)
+    parity = compare(py_trades, Path(ea_csv), py_prices=py_prices, tol_minutes=tol_minutes)
+    max_allowed_diff = float(max(costs.spread_by_hour) * costs.mult)
+
+    out = build_outcomes(df, "M15", 1.5, 1.5, costs)
+    has_finite = bool(
+        np.any(np.isfinite(out.r_long)) or np.any(np.isfinite(out.r_short))
+    )
+    rand_check: dict[str, float | bool] | None = None
+    if has_finite:
+        bars = resample(df, "M15")
+        atr_vals = atr(bars, 14)
+        valid_atr = atr_vals[np.isfinite(atr_vals) & (atr_vals > 0.0)]
+        avg_sl_dist = float(np.mean(1.5 * valid_atr)) if len(valid_atr) else 1.0
+        avg_spread = float(np.mean(costs.spread_by_hour) * costs.mult)
+        avg_comm = float(costs.commission_per_oz * costs.mult)
+        avg_cost_r = (avg_spread + avg_comm) / avg_sl_dist + 2.0 * costs.slip_r * costs.mult
+        rand_check = random_entry_check(
+            out, avg_cost_r=avg_cost_r, n_trades=random_n_trades, seed=seed
+        )
+
+    passed = (
+        parity.match_rate >= 0.95
+        and parity.max_price_diff <= max_allowed_diff
+        and (rand_check is None or bool(rand_check["within_3se"]))
+    )
+    target_report = (
+        root_path / "docs" / "reports" / "V0.md" if report_out is None else Path(report_out)
+    )
+    _write_v0_report(target_report, parity, max_allowed_diff, rand_check, passed)
+    return parity, passed, rand_check
 
 
 def run_v1(
@@ -670,14 +709,15 @@ def run_v3(
     """Run V3 once on Split.VALIDATION using a committed unlock JSON file."""
     root_path = Path(root)
     unlock_path = Path(unlock)
-    target_report = (
-        root_path / "docs" / "reports" / "V3.md" if report_out is None else Path(report_out)
-    )
+    canonical_report = root_path / "docs" / "reports" / "V3.md"
+    target_report = canonical_report if report_out is None else Path(report_out)
 
-    if target_report.is_file():
-        existing = target_report.read_text(encoding="utf-8")
-        if "Chờ chạy thật" not in existing:
-            raise LockedSplit("V3 has already been executed; refusing to re-run.")
+    # One-shot lock is ALWAYS checked on canonical docs/reports/V3.md regardless of --report-out
+    for check_path in (canonical_report, target_report):
+        if check_path.is_file():
+            existing = check_path.read_text(encoding="utf-8")
+            if "Chờ chạy thật" not in existing:
+                raise LockedSplit("V3 has already been executed; refusing to re-run.")
 
     if verify_git:
         _verify_unlock_committed(root_path, unlock_path)
@@ -710,6 +750,8 @@ def run_v3(
 
     results.sort(key=lambda item: (item[2], item[1].t), reverse=True)
     _write_v3_report(target_report, results, keep=keep)
+    if target_report.resolve() != canonical_report.resolve():
+        _write_v3_report(canonical_report, results, keep=keep)
     return results
 
 
@@ -724,6 +766,9 @@ def main(argv: list[str] | None = None) -> int:
     p_v0.add_argument("--source-tz", type=str, default="UTC")
     p_v0.add_argument("--spread-file", type=Path, default=None)
     p_v0.add_argument("--tol-minutes", type=int, default=1)
+    p_v0.add_argument("--report-out", type=Path, default=None)
+    p_v0.add_argument("--n-trades", type=int, default=10_000)
+    p_v0.add_argument("--seed", type=int, default=0)
 
     p_v1 = sub.add_parser("v1", help="Run V1 scan on Discovery split.")
     p_v1.add_argument("--root", type=Path, default=Path("."))
@@ -745,20 +790,23 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "v0":
-        res = run_v0(
+        res, passed, _ = run_v0(
             args.root,
             m1_csv=args.m1_csv,
             ea_csv=args.ea_csv,
             source_tz=args.source_tz,
             spread_file=args.spread_file,
             tol_minutes=args.tol_minutes,
+            report_out=args.report_out,
+            random_n_trades=args.n_trades,
+            seed=args.seed,
         )
-        status = "PASS" if res.match_rate >= 0.95 else "FAIL"
+        status = "PASS" if passed else "FAIL"
         print(
             f"V0 {status}: match_rate={res.match_rate:.4f}, "
             f"max_price_diff={res.max_price_diff:.5f}"
         )
-        return 0 if res.match_rate >= 0.95 else 1
+        return 0 if passed else 1
     if args.command == "v1":
         results, luck = run_v1(
             args.root, n_perm=args.n_perm, seed=args.seed, report_out=args.report_out

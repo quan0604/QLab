@@ -348,3 +348,173 @@ def test_v0_simulate_trades_with_prices_and_diff(tmp_path: Path) -> None:
     res = compare(py_trades, ea_csv, py_prices=py_prices)
     assert res.match_rate == 1.0
     assert res.max_price_diff == pytest.approx(0.40)
+
+
+def test_v3_one_shot_lock_ignores_report_out(tmp_path: Path) -> None:
+    import json
+
+    from qlab.data import LockedSplit
+    from qlab.run import run_v3
+
+    _setup_minimal_project(tmp_path, start="2023-01-03 00:00", periods=40)
+    unlock = tmp_path / "unlock.json"
+    unlock.write_text(
+        json.dumps({"ids": ["donchian|none|none|both|M15|1.5|1.5"], "commit": "abc123"}),
+        encoding="utf-8",
+    )
+    first_report = tmp_path / "alt_v3_first.md"
+    second_report = tmp_path / "alt_v3_second.md"
+
+    run_v3(tmp_path, unlock=unlock, report_out=first_report, verify_git=False)
+    assert first_report.is_file()
+
+    # Passing a different --report-out must NOT bypass the one-shot V3 lock
+    with pytest.raises(LockedSplit, match="(?i)already"):
+        run_v3(tmp_path, unlock=unlock, report_out=second_report, verify_git=False)
+
+
+def test_v0_pass_requires_price_diff_and_writes_report_with_random_check(tmp_path: Path) -> None:
+    from qlab.costs import Costs
+    from qlab.run import main as run_main, simulate_trades_with_prices
+
+    _setup_minimal_project(tmp_path, start="2022-10-03 04:00", periods=40)
+    m1_csv = tmp_path / "broker_m1.csv"
+    times = pd.date_range("2022-10-03 04:00", periods=40, freq="15min", tz="UTC")
+    opens = np.full(40, 1700.0)
+    highs = np.full(40, 1701.0)
+    lows = np.full(40, 1699.0)
+    closes = np.full(40, 1700.0)
+    closes[22] = 1705.0
+    highs[22] = 1706.0
+    opens[23] = 1705.0
+    highs[23] = 1706.0
+    lows[23] = 1704.0
+    closes[23] = 1705.0
+    m1_df = pd.DataFrame(
+        {
+            "time": times,
+            "open": opens,
+            "high": highs,
+            "low": lows,
+            "close": closes,
+            "tick_volume": np.full(40, 100.0),
+        }
+    )
+    m1_df.to_csv(m1_csv, index=False)
+
+    costs = Costs(spread_by_hour=tuple([0.25] * 24), commission_per_oz=0.05, slip_r=0.02, mult=1.0)
+    py_trades, py_prices = simulate_trades_with_prices(
+        m1_df, tf="M15", k_sl=1.5, m_tp=1.5, costs=costs, session="both"
+    )
+    assert len(py_trades.time) >= 1
+
+    # EA SL offset by +0.50 > 1 spread (0.25) -> match_rate == 1.0 but V0 MUST FAIL
+    ea_csv = _write_ea_csv(
+        tmp_path / "ea_bad_price.csv",
+        py_trades.time,
+        ["BUY" if d > 0 else "SELL" for d in py_trades.direction],
+        entries=list(py_prices["entry"]),
+        sls=[float(v) + 0.50 for v in py_prices["sl"]],
+        tps=list(py_prices["tp"]),
+        exits=list(py_prices["exit"]),
+    )
+    v0_report = tmp_path / "docs" / "reports" / "V0.md"
+    rc = run_main(
+        [
+            "v0",
+            "--root",
+            str(tmp_path),
+            "--m1-csv",
+            str(m1_csv),
+            "--ea-csv",
+            str(ea_csv),
+            "--report-out",
+            str(v0_report),
+        ]
+    )
+    assert rc == 1
+    assert v0_report.is_file()
+    txt = v0_report.read_text(encoding="utf-8")
+    assert "FAIL" in txt
+    assert "random_entry_check" in txt
+    assert "match_rate" in txt
+    assert "max_price_diff" in txt
+
+
+def test_require_nonzero_costs_rejects_zero_spread_and_raw_zero_commission() -> None:
+    from qlab.costs import Costs, require_nonzero_costs
+
+    zero_spread = Costs(
+        spread_by_hour=(0.0,) * 24,
+        commission_per_oz=0.07,
+        account_type="raw_spread",
+    )
+    with pytest.raises(ValueError, match="(?i)spread"):
+        require_nonzero_costs(zero_spread)
+
+    zero_raw_comm = Costs(
+        spread_by_hour=(0.25,) * 24,
+        commission_per_oz=0.0,
+        account_type="raw_spread",
+    )
+    with pytest.raises(ValueError, match="(?i)commission"):
+        require_nonzero_costs(zero_raw_comm)
+
+    valid_raw = Costs(
+        spread_by_hour=(0.25,) * 24,
+        commission_per_oz=0.07,
+        account_type="raw_spread",
+    )
+    require_nonzero_costs(valid_raw)
+
+
+def test_v0_uses_select_trades_exact_match() -> None:
+    from qlab.costs import Costs
+    from qlab.engine import build_outcomes
+    from qlab.metrics import select_trades
+    from qlab.run import simulate_trades_with_prices
+    from qlab.sessions import in_session
+    from qlab.signals import Context, trigger
+
+    times = pd.date_range("2022-10-03 04:00", periods=60, freq="15min", tz="UTC")
+    rng = np.random.default_rng(7)
+    close = 1700.0 + np.cumsum(rng.normal(0.0, 2.0, size=60))
+    m1 = pd.DataFrame(
+        {
+            "time": times,
+            "open": close - 0.2,
+            "high": close + 1.5,
+            "low": close - 1.5,
+            "close": close,
+            "tick_volume": np.full(60, 100.0),
+        }
+    )
+    costs = Costs(spread_by_hour=tuple([0.30] * 24), commission_per_oz=0.07, slip_r=0.02, mult=1.0)
+    ctx = Context.build(m1, "M15")
+    raw = trigger("donchian", ctx)
+    out = build_outcomes(m1, "M15", 1.5, 1.5, costs)
+    valid_et = np.asarray(out.entry_time.notna(), dtype=bool)
+    mask = np.zeros(len(out.entry_time), dtype=bool)
+    if np.any(valid_et):
+        mask[valid_et] = in_session(out.entry_time[valid_et], "both")
+
+    expected = select_trades(raw, out, mask, max_per_day=2)
+    actual, prices = simulate_trades_with_prices(
+        m1, tf="M15", k_sl=1.5, m_tp=1.5, costs=costs, session="both"
+    )
+    assert list(actual.time) == list(expected.time)
+    assert np.array_equal(actual.direction, expected.direction)
+    assert np.allclose(actual.r, expected.r, equal_nan=True)
+    assert len(prices) == len(expected.time)
+
+
+def test_tick_inventory_imports_cleanly() -> None:
+    import importlib
+    import sys
+
+    tools_dir = str(Path(__file__).resolve().parent.parent / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    mod = importlib.import_module("tick_inventory")
+    assert hasattr(mod, "InvalidData")
+    assert hasattr(mod, "parse_time_ms")

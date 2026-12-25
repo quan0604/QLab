@@ -12,6 +12,7 @@ class Costs:
     commission_per_oz: float
     slip_r: float = 0.02
     mult: float = 1.0
+    account_type: str = "raw_spread"
 
     def __post_init__(self) -> None:
         if len(self.spread_by_hour) != 24:
@@ -49,12 +50,17 @@ def load_costs(path: Path) -> Costs:
         commission_per_oz=float(data["commission_per_oz"]),
         slip_r=float(data.get("slip_r", 0.02)),
         mult=float(data.get("mult", 1.0)),
+        account_type=str(data.get("account_type", "raw_spread")),
     )
 
 
 def require_nonzero_costs(costs: Costs) -> None:
-    if all(v == 0.0 for v in costs.spread_by_hour) and costs.commission_per_oz == 0.0:
+    if any(v <= 0.0 for v in costs.spread_by_hour):
         raise ValueError(
-            "Refusing to run with placeholder zero costs "
-            "(spread_by_hour and commission_per_oz are all 0)."
+            "Refusing to run with placeholder zero spread "
+            "(spread_by_hour contains 0.0)."
+        )
+    if costs.account_type.strip().lower() in {"raw_spread", "raw"} and costs.commission_per_oz <= 0.0:
+        raise ValueError(
+            "Refusing to run with zero commission_per_oz on raw_spread account."
         )
