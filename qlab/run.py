@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from qlab.costs import Costs, load_costs, require_nonzero_costs
-from qlab.data import Split, load
+from qlab.data import LockedSplit, Split, load
 from qlab.engine import Outcomes, build_outcomes
 from qlab.gates import (
     dedup_by_correlation,
@@ -21,6 +21,7 @@ from qlab.gates import (
     load_gates,
     neighbors,
 )
+from qlab.indicators import atr, resample
 from qlab.luck import LuckResult, luck_threshold
 from qlab.metrics import Stats, Trades, select_trades, summarize
 from qlab.sessions import in_session
@@ -194,10 +195,307 @@ def _entry_session_mask(
     return mask
 
 
+def _write_v1_report(
+    path: Path,
+    results: list[tuple[Config, Stats, bool, list[str]]],
+    luck: LuckResult,
+    gates_cfg: dict,
+) -> None:
+    v1 = gates_cfg["v1"]
+    total = len(results)
+    n_pass = sum(1 for _, st, _, _ in results if st.n >= v1["n"])
+    pf_pass = sum(1 for _, st, _, _ in results if st.pf >= v1["pf"])
+    e_pass = sum(1 for _, st, _, _ in results if st.e >= v1["e"])
+    yp_pass = sum(1 for _, st, _, _ in results if st.years_positive >= v1["years_positive"])
+    t_pass = sum(1 for _, st, _, _ in results if st.t > luck.p95_max_t)
+    all_pass = sum(1 for _, _, ok, _ in results if ok)
+
+    lines = [
+        "# Báo cáo V1 — Quét 1.008 tổ hợp trên Discovery (2018–2022)",
+        "",
+        "**Trạng thái:** Đã chạy.",
+        "",
+        "## Tóm tắt kết quả",
+        "",
+        "| Chỉ tiêu | Giá trị |",
+        "|---|---|",
+        f"| Tổng số tổ hợp quét | {total} |",
+        f"| Ngưỡng may rủi (`p95_max_t`, {len(luck.max_t_per_perm)} lượt) | {luck.p95_max_t:.4f} |",
+        f"| Qua `n >= {v1['n']}` | {n_pass} |",
+        f"| Qua `pf >= {v1['pf']}` | {pf_pass} |",
+        f"| Qua `e >= {v1['e']}` | {e_pass} |",
+        f"| Qua `years_positive >= {v1['years_positive']}` | {yp_pass} |",
+        f"| Qua `t > luck_p95` | {t_pass} |",
+        f"| **Tổng tổ hợp qua V1** | **{all_pass}** |",
+        "",
+        "## Bảng đầy đủ tổ hợp (kể cả trượt)",
+        "",
+        "| Mã tổ hợp | `n` | `pf` | `e` | `t` | `years_positive` | `max_dd` | `total_r_without_best_year` | Đạt V1 | Lý do trượt |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for cfg, st, ok, reasons in results:
+        reason_str = "; ".join(reasons) if reasons else "—"
+        lines.append(
+            f"| `{cfg.id}` | {st.n} | {st.pf:.4f} | {st.e:.4f} | {st.t:.4f} | "
+            f"{st.years_positive} | {st.max_dd:.4f} | {st.total_r_without_best_year:.4f} | "
+            f"{'PASS' if ok else 'FAIL'} | {reason_str} |"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _write_v2_report(
+    path: Path,
+    rows: list[tuple[Config, float, float, float, bool, bool, list[str]]],
+) -> None:
+    lines = [
+        "# Báo cáo V2 — Kiểm bền vững và gom nhóm tương quan trên Discovery (2018–2022)",
+        "",
+        "**Trạng thái:** Đã chạy.",
+        "",
+        "## Bảng kết quả ứng viên V2",
+        "",
+        "| Mã tổ hợp | Tỷ lệ hàng xóm `E > 0` | `E` tại chi phí ×1.5 | `total_r_without_best_year` | Đạt V2 | Giữ vào Validation | Lý do trượt |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    if not rows:
+        lines.append("| *(không có tổ hợp nào qua V1)* | — | — | — | — | — | — |")
+    else:
+        for cfg, share, e_mult, tot_wo_best, ok, kept, reasons in rows:
+            reason_str = "; ".join(reasons) if reasons else "—"
+            lines.append(
+                f"| `{cfg.id}` | {share:.4f} | {e_mult:.4f} | {tot_wo_best:.4f} | "
+                f"{'PASS' if ok else 'FAIL'} | {'YES' if kept else 'NO'} | {reason_str} |"
+            )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _write_v3_report(
+    path: Path,
+    results: list[tuple[Config, Stats, bool, list[str]]],
+    keep: int,
+) -> None:
+    passed = [item for item in results if item[2]][:keep]
+    verdict = "ĐI" if passed else "DỪNG"
+    lines = [
+        "# Báo cáo V3 — Kiểm Validation (2023–2025, chạy một lần)",
+        "",
+        "**Trạng thái:** Đã chạy.",
+        "",
+        f"## Bảng kết quả ({len(results)} ứng viên)",
+        "",
+        "| Mã tổ hợp | `n` | `pf` | `e` | `t` | `years_positive` | `max_dd` | Đạt V3 | Lý do trượt |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    if not results:
+        lines.append("| *(không có ứng viên)* | — | — | — | — | — | — | — | — |")
+    else:
+        for cfg, st, ok, reasons in results:
+            reason_str = "; ".join(reasons) if reasons else "—"
+            lines.append(
+                f"| `{cfg.id}` | {st.n} | {st.pf:.4f} | {st.e:.4f} | {st.t:.4f} | "
+                f"{st.years_positive} | {st.max_dd:.4f} | {'PASS' if ok else 'FAIL'} | {reason_str} |"
+            )
+    lines.extend(
+        [
+            "",
+            "## Kết luận",
+            "",
+            f"- **Đề xuất:** **{verdict}** ({len(passed)}/{keep} ứng viên qua V3).",
+        ]
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _verify_unlock_committed(root: Path, unlock_path: Path) -> None:
+    if not unlock_path.is_file():
+        raise LockedSplit(f"Unlock file not found: {unlock_path}")
+    try:
+        payload = json.loads(unlock_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise LockedSplit(f"Invalid unlock JSON: {exc}") from exc
+
+    commit = payload.get("commit") if isinstance(payload, dict) else None
+    if not isinstance(commit, str) or not commit.strip():
+        raise LockedSplit("Unlock JSON must contain a non-empty string key 'commit'.")
+
+    tracked = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "--error-unmatch", str(unlock_path)],
+        capture_output=True,
+        text=True,
+    )
+    if tracked.returncode != 0:
+        raise LockedSplit(f"Unlock file is not committed in git: {unlock_path}")
+
+    dirty = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain", "--", str(unlock_path)],
+        capture_output=True,
+        text=True,
+    )
+    if dirty.returncode != 0 or dirty.stdout.strip():
+        raise LockedSplit(f"Unlock file has uncommitted changes: {unlock_path}")
+
+    exists = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"{commit.strip()}^{{commit}}"],
+        capture_output=True,
+        text=True,
+    )
+    if exists.returncode != 0:
+        raise LockedSplit(f"Unlock commit not found in git history: {commit!r}")
+
+
+def simulate_trades_with_prices(
+    m1: pd.DataFrame,
+    tf: str,
+    k_sl: float,
+    m_tp: float,
+    costs: Costs,
+    session: str = "both",
+    trigger_name: str = "donchian",
+    max_per_day: int = 2,
+) -> tuple[Trades, pd.DataFrame]:
+    """Simulate a single config (default RefEA donchian) and return (Trades, py_prices)."""
+    ctx = Context.build(m1, tf)
+    raw = trigger(trigger_name, ctx)
+    out = build_outcomes(m1, tf, k_sl, m_tp, costs)
+
+    valid_et = np.asarray(out.entry_time.notna(), dtype=bool)
+    mask = np.zeros(len(out.entry_time), dtype=bool)
+    if np.any(valid_et):
+        mask[valid_et] = in_session(out.entry_time[valid_et], session)
+
+    m1_sorted = m1.loc[:, ["time", "open", "high", "low", "close"]].copy()
+    m1_sorted["time"] = pd.to_datetime(m1_sorted["time"], utc=True)
+    m1_sorted = m1_sorted.sort_values("time", kind="mergesort").reset_index(drop=True)
+    m1_time_idx = pd.DatetimeIndex(m1_sorted["time"])
+    m1_ns = m1_time_idx.as_unit("ns").asi8
+    m1_hour = m1_time_idx.hour.to_numpy(dtype=np.int64)
+    m1_open = m1_sorted["open"].to_numpy(dtype=np.float64)
+    m1_close = m1_sorted["close"].to_numpy(dtype=np.float64)
+
+    bars = resample(m1_sorted.assign(tick_volume=1.0), tf)
+    atr_vals = atr(bars, 14)
+    spreads = np.asarray(costs.spread_by_hour, dtype=np.float64) * costs.mult
+    slip = costs.slip_r * costs.mult
+    comm_eff = costs.commission_per_oz * costs.mult
+
+    entry_ns = out.entry_time.as_unit("ns").asi8
+    exit_long_ns = out.exit_long.as_unit("ns").asi8
+    exit_short_ns = out.exit_short.as_unit("ns").asi8
+    ns_per_day = 86_400 * 1_000_000_000
+    nat_ns = np.iinfo(np.int64).min
+
+    times_out: list[int] = []
+    dirs_out: list[int] = []
+    r_out: list[float] = []
+    price_rows: list[tuple[float, float, float, float]] = []
+
+    busy_until_ns = nat_ns
+    current_day = -1
+    day_count = 0
+
+    for i in range(len(out.bar_time)):
+        sig = int(raw[i])
+        if sig == 0 or not mask[i]:
+            continue
+        r_val = float(out.r_long[i] if sig > 0 else out.r_short[i])
+        ex_ns = int(exit_long_ns[i] if sig > 0 else exit_short_ns[i])
+        t_ns = int(entry_ns[i])
+        if not np.isfinite(r_val) or ex_ns == nat_ns or t_ns == nat_ns:
+            continue
+        if t_ns < busy_until_ns:
+            continue
+        day = t_ns // ns_per_day
+        if day != current_day:
+            current_day = day
+            day_count = 0
+        if day_count >= max_per_day:
+            continue
+
+        e_idx = int(np.searchsorted(m1_ns, t_ns, side="left"))
+        sp = float(spreads[m1_hour[e_idx]])
+        sl_dist = float(k_sl * atr_vals[i])
+        comm_r = comm_eff / sl_dist
+        if sig > 0:
+            entry = float(m1_open[e_idx] + sp)
+            sl = entry - sl_dist
+            tp = entry + m_tp * sl_dist
+            # Recover exact exit price (TP limit has 1x slip; SL/market exit has 2x slip)
+            is_tp = np.isclose(r_val, m_tp - slip - comm_r, atol=1e-9)
+            exit_p = tp if is_tp else (r_val + 2.0 * slip + comm_r) * sl_dist + entry
+        else:
+            entry = float(m1_open[e_idx])
+            sl = entry + sl_dist
+            tp = entry - m_tp * sl_dist
+            is_tp = np.isclose(r_val, m_tp - slip - comm_r, atol=1e-9)
+            exit_p = tp if is_tp else entry - (r_val + 2.0 * slip + comm_r) * sl_dist
+
+        times_out.append(t_ns)
+        dirs_out.append(1 if sig > 0 else -1)
+        r_out.append(r_val)
+        price_rows.append((entry, sl, tp, float(exit_p)))
+        busy_until_ns = ex_ns
+        day_count += 1
+
+    _ = m1_close
+    if not times_out:
+        trades = Trades(
+            time=pd.DatetimeIndex([], tz="UTC"),
+            direction=np.array([], dtype=np.int8),
+            r=np.array([], dtype=np.float64),
+        )
+        prices = pd.DataFrame(columns=list(_PRICE_COLS))
+        return trades, prices
+
+    trades = Trades(
+        time=pd.DatetimeIndex(pd.to_datetime(np.asarray(times_out, dtype=np.int64), utc=True)),
+        direction=np.asarray(dirs_out, dtype=np.int8),
+        r=np.asarray(r_out, dtype=np.float64),
+    )
+    prices = pd.DataFrame(price_rows, columns=list(_PRICE_COLS))
+    return trades, prices
+
+
+def run_v0(
+    root: Path,
+    m1_csv: Path,
+    ea_csv: Path,
+    source_tz: str = "UTC",
+    spread_file: Path | None = None,
+    tol_minutes: int = 1,
+) -> Parity:
+    """Run V0 parity comparison for fixed RefEA config donchian|none|none|both|M15|1.5|1.5."""
+    root_path = Path(root)
+    costs = load_costs(root_path / "configs" / "costs.yaml")
+    if spread_file is not None:
+        spread_data = json.loads(Path(spread_file).read_text(encoding="utf-8"))
+        costs = Costs(
+            spread_by_hour=tuple(float(v) for v in spread_data),
+            commission_per_oz=costs.commission_per_oz,
+            slip_r=costs.slip_r,
+            mult=costs.mult,
+        )
+    require_nonzero_costs(costs)
+
+    df = pd.read_csv(Path(m1_csv))
+    parsed = pd.to_datetime(df["time"])
+    if parsed.dt.tz is None:
+        parsed = parsed.dt.tz_localize(source_tz)
+    df["time"] = parsed.dt.tz_convert("UTC")
+
+    py_trades, py_prices = simulate_trades_with_prices(
+        df, tf="M15", k_sl=1.5, m_tp=1.5, costs=costs, session="both", trigger_name="donchian"
+    )
+    return compare(py_trades, Path(ea_csv), py_prices=py_prices, tol_minutes=tol_minutes)
+
+
 def run_v1(
     root: Path,
     n_perm: int = 100,
     seed: int = 0,
+    report_out: Path | None = None,
 ) -> tuple[list[tuple[Config, Stats, bool, list[str]]], LuckResult]:
     """Run V1 scan across all 1,008 configs strictly on Split.DISCOVERY."""
     root_path = Path(root)
@@ -207,7 +505,6 @@ def run_v1(
     gates_cfg = load_gates(root_path / "configs" / "gates.yaml")
     configs = all_configs(root_path / "configs" / "space.yaml")
 
-    # Precompute 8 outcome tables (2 tf x 2 sl x 2 tp)
     outcomes_map: dict[tuple[str, float, float], Outcomes] = {}
     contexts: dict[str, Context] = {}
     session_masks: dict[tuple[str, str], np.ndarray] = {}
@@ -231,7 +528,6 @@ def run_v1(
         sig = _build_config_signal(cfg, ctx, trig_cache, trend_cache, vol_cache)
         s_key = (cfg.tf, cfg.session)
         if s_key not in session_masks:
-            # Restrict strictly to [trade_start, trade_end) on entry_time (warmup is indicator-only)
             session_masks[s_key] = _entry_session_mask(
                 out, cfg.session, bars.trade_start, bars.trade_end
             )
@@ -246,6 +542,11 @@ def run_v1(
         st = stats_map[cfg.id]
         passed, reasons = gate_v1(st, luck.p95_max_t, cfg=gates_cfg)
         results.append((cfg, st, passed, reasons))
+
+    target_report = (
+        root_path / "docs" / "reports" / "V1.md" if report_out is None else Path(report_out)
+    )
+    _write_v1_report(target_report, results, luck, gates_cfg)
     return results, luck
 
 
@@ -264,6 +565,7 @@ def run_v2(
     n_perm: int = 100,
     seed: int = 0,
     unlock_out: Path | None = None,
+    report_out: Path | None = None,
 ) -> list[tuple[Config, Stats, Trades]]:
     """Run V2 robustness/dedup on Discovery after V1; optionally write unlock JSON."""
     root_path = Path(root)
@@ -322,12 +624,17 @@ def run_v2(
             v1_pass.append(cfg)
 
     v2_pass: list[tuple[Config, Stats, Trades]] = []
+    v2_eval_rows: list[tuple[Config, float, float, float, bool, list[str]]] = []
     for cfg in v1_pass:
         nbrs = neighbors(cfg, configs)
         nbr_e = [stats_map[nc.id].e for nc in nbrs]
+        share = (sum(1 for v in nbr_e if v > 0.0) / len(nbr_e)) if nbr_e else 0.0
         sig, mask = signals_map[cfg.id]
         st_mult = summarize(select_trades(sig, mult_outcomes[(cfg.tf, cfg.sl, cfg.tp)], mask))
-        ok, _ = gate_v2(stats_map[cfg.id], nbr_e, st_mult.e, cfg=gates_cfg)
+        ok, reasons = gate_v2(stats_map[cfg.id], nbr_e, st_mult.e, cfg=gates_cfg)
+        v2_eval_rows.append(
+            (cfg, share, st_mult.e, stats_map[cfg.id].total_r_without_best_year, ok, reasons)
+        )
         if ok:
             v2_pass.append((cfg, stats_map[cfg.id], trades_map[cfg.id]))
 
@@ -336,6 +643,15 @@ def run_v2(
         threshold=float(v2_cfg["corr_group"]),
         keep=int(v2_cfg["keep"]),
     )
+    kept_ids = {c.id for c, _, _ in kept}
+    report_rows = [
+        (cfg, share, e_mult, tot_wo, ok, cfg.id in kept_ids, reasons)
+        for cfg, share, e_mult, tot_wo, ok, reasons in v2_eval_rows
+    ]
+    target_report = (
+        root_path / "docs" / "reports" / "V2.md" if report_out is None else Path(report_out)
+    )
+    _write_v2_report(target_report, report_rows)
 
     if unlock_out is not None:
         payload = {"ids": [c.id for c, _, _ in kept], "commit": _current_head_sha(root_path)}
@@ -348,15 +664,30 @@ def run_v2(
 def run_v3(
     root: Path,
     unlock: Path,
+    report_out: Path | None = None,
+    verify_git: bool = True,
 ) -> list[tuple[Config, Stats, bool, list[str]]]:
     """Run V3 once on Split.VALIDATION using a committed unlock JSON file."""
     root_path = Path(root)
     unlock_path = Path(unlock)
+    target_report = (
+        root_path / "docs" / "reports" / "V3.md" if report_out is None else Path(report_out)
+    )
+
+    if target_report.is_file():
+        existing = target_report.read_text(encoding="utf-8")
+        if "Chờ chạy thật" not in existing:
+            raise LockedSplit("V3 has already been executed; refusing to re-run.")
+
+    if verify_git:
+        _verify_unlock_committed(root_path, unlock_path)
+
     bars = load(Split.VALIDATION, root_path, unlock=unlock_path)
     unlock_ids = set(json.loads(unlock_path.read_text(encoding="utf-8"))["ids"])
     costs = load_costs(root_path / "configs" / "costs.yaml")
     require_nonzero_costs(costs)
     gates_cfg = load_gates(root_path / "configs" / "gates.yaml")
+    keep = int(gates_cfg["v3"]["keep"])
     selected = [c for c in all_configs(root_path / "configs" / "space.yaml") if c.id in unlock_ids]
 
     contexts = {tf: Context.build(bars.m1, tf) for tf in sorted({c.tf for c in selected})}
@@ -378,6 +709,7 @@ def run_v3(
         results.append((cfg, st, ok, reasons))
 
     results.sort(key=lambda item: (item[2], item[1].t), reverse=True)
+    _write_v3_report(target_report, results, keep=keep)
     return results
 
 
@@ -385,24 +717,52 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="qlab.run")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    p_v0 = sub.add_parser("v0", help="Run V0 parity check against RefEA CSV.")
+    p_v0.add_argument("--root", type=Path, default=Path("."))
+    p_v0.add_argument("--m1-csv", type=Path, required=True)
+    p_v0.add_argument("--ea-csv", type=Path, required=True)
+    p_v0.add_argument("--source-tz", type=str, default="UTC")
+    p_v0.add_argument("--spread-file", type=Path, default=None)
+    p_v0.add_argument("--tol-minutes", type=int, default=1)
+
     p_v1 = sub.add_parser("v1", help="Run V1 scan on Discovery split.")
     p_v1.add_argument("--root", type=Path, default=Path("."))
     p_v1.add_argument("--n-perm", type=int, default=100)
     p_v1.add_argument("--seed", type=int, default=0)
+    p_v1.add_argument("--report-out", type=Path, default=None)
 
     p_v2 = sub.add_parser("v2", help="Run V2 robustness/dedup on Discovery split.")
     p_v2.add_argument("--root", type=Path, default=Path("."))
     p_v2.add_argument("--n-perm", type=int, default=100)
     p_v2.add_argument("--seed", type=int, default=0)
     p_v2.add_argument("--unlock-out", type=Path, default=None)
+    p_v2.add_argument("--report-out", type=Path, default=None)
 
     p_v3 = sub.add_parser("v3", help="Run V3 once on Validation split via unlock JSON.")
     p_v3.add_argument("--root", type=Path, default=Path("."))
     p_v3.add_argument("--unlock", type=Path, required=True)
+    p_v3.add_argument("--report-out", type=Path, default=None)
 
     args = parser.parse_args(argv)
+    if args.command == "v0":
+        res = run_v0(
+            args.root,
+            m1_csv=args.m1_csv,
+            ea_csv=args.ea_csv,
+            source_tz=args.source_tz,
+            spread_file=args.spread_file,
+            tol_minutes=args.tol_minutes,
+        )
+        status = "PASS" if res.match_rate >= 0.95 else "FAIL"
+        print(
+            f"V0 {status}: match_rate={res.match_rate:.4f}, "
+            f"max_price_diff={res.max_price_diff:.5f}"
+        )
+        return 0 if res.match_rate >= 0.95 else 1
     if args.command == "v1":
-        results, luck = run_v1(args.root, n_perm=args.n_perm, seed=args.seed)
+        results, luck = run_v1(
+            args.root, n_perm=args.n_perm, seed=args.seed, report_out=args.report_out
+        )
         passed_count = sum(1 for _, _, ok, _ in results if ok)
         print(
             f"V1 complete: {len(results)} configs scanned, "
@@ -410,13 +770,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     if args.command == "v2":
-        kept = run_v2(args.root, n_perm=args.n_perm, seed=args.seed, unlock_out=args.unlock_out)
+        kept = run_v2(
+            args.root,
+            n_perm=args.n_perm,
+            seed=args.seed,
+            unlock_out=args.unlock_out,
+            report_out=args.report_out,
+        )
         print(f"V2 complete: {len(kept)} candidate(s) kept (max 20).")
         if args.unlock_out is not None:
             print(f"Unlock JSON written to {args.unlock_out} — COMMIT it before running V3.")
         return 0
     if args.command == "v3":
-        results = run_v3(args.root, unlock=args.unlock)
+        results = run_v3(args.root, unlock=args.unlock, report_out=args.report_out)
         keep = int(load_gates(Path(args.root) / "configs" / "gates.yaml")["v3"]["keep"])
         passed = [item for item in results if item[2]][:keep]
         print(f"V3 complete: {len(results)} evaluated, {len(passed)} kept (max {keep}).")

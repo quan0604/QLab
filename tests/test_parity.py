@@ -171,7 +171,7 @@ def test_run_v1_v2_v3_reject_zero_costs(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="(?i)zero|placeholder"):
         run_v2(tmp_path, n_perm=1)
     with pytest.raises(ValueError, match="(?i)zero|placeholder"):
-        run_v3(tmp_path, unlock=unlock)
+        run_v3(tmp_path, unlock=unlock, verify_git=False)
 
 
 def test_session_filter_uses_entry_time_summer() -> None:
@@ -192,3 +192,159 @@ def test_session_filter_uses_entry_time_summer() -> None:
     assert np.array_equal(in_session(entry_times, "london"), np.array([True, False, False]))
     assert np.array_equal(in_session(entry_times, "newyork"), np.array([False, True, False]))
     assert np.array_equal(in_session(entry_times, "both"), np.array([True, True, False]))
+
+
+def _setup_minimal_project(root: Path, start: str = "2022-01-03 00:00", periods: int = 80) -> None:
+    (root / "data").mkdir(parents=True, exist_ok=True)
+    (root / "configs").mkdir(parents=True, exist_ok=True)
+    (root / "docs" / "reports").mkdir(parents=True, exist_ok=True)
+    times = pd.date_range(start, periods=periods, freq="15min", tz="UTC")
+    close = np.linspace(2000.0, 2020.0, periods)
+    df = pd.DataFrame(
+        {
+            "time": times,
+            "open": close - 0.1,
+            "high": close + 1.0,
+            "low": close - 1.0,
+            "close": close,
+            "tick_volume": np.full(periods, 100.0),
+        }
+    )
+    df.to_parquet(root / "data" / "m1.parquet", index=False)
+    (root / "configs" / "costs.yaml").write_text(
+        "spread_by_hour:\n"
+        + "".join("  - 0.25\n" for _ in range(24))
+        + "commission_per_oz: 0.05\nslip_r: 0.02\nmult: 1.0\n",
+        encoding="utf-8",
+    )
+    repo_root = Path(__file__).resolve().parent.parent
+    for name in ("gates.yaml", "space.yaml"):
+        (root / "configs" / name).write_text(
+            (repo_root / "configs" / name).read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+
+
+def test_v1_v2_v3_write_reports(tmp_path: Path) -> None:
+    import json
+
+    from qlab.run import run_v1, run_v2, run_v3
+
+    _setup_minimal_project(tmp_path, start="2023-01-03 00:00", periods=100)
+    # Also add a Discovery bar block so run_v1/v2 have data
+    disc_times = pd.date_range("2022-01-03 00:00", periods=100, freq="15min", tz="UTC")
+    disc_df = pd.DataFrame(
+        {
+            "time": disc_times,
+            "open": 1900.0,
+            "high": 1901.0,
+            "low": 1899.0,
+            "close": 1900.5,
+            "tick_volume": 100.0,
+        }
+    )
+    val_df = pd.read_parquet(tmp_path / "data" / "m1.parquet")
+    pd.concat([disc_df, val_df], ignore_index=True).to_parquet(
+        tmp_path / "data" / "m1.parquet", index=False
+    )
+
+    v1_out = tmp_path / "docs" / "reports" / "V1.md"
+    run_v1(tmp_path, n_perm=1, seed=0, report_out=v1_out)
+    v1_text = v1_out.read_text(encoding="utf-8")
+    assert "donchian|none|none|both|M15|1.5|1.5" in v1_text
+    assert "p95_max_t" in v1_text
+
+    v2_out = tmp_path / "docs" / "reports" / "V2.md"
+    run_v2(tmp_path, n_perm=1, seed=0, report_out=v2_out)
+    v2_text = v2_out.read_text(encoding="utf-8")
+    assert "Tỷ lệ hàng xóm" in v2_text
+
+    unlock = tmp_path / "unlock.json"
+    unlock.write_text(
+        json.dumps({"ids": ["donchian|none|none|both|M15|1.5|1.5"], "commit": "abc123"}),
+        encoding="utf-8",
+    )
+    v3_out = tmp_path / "docs" / "reports" / "V3.md"
+    run_v3(tmp_path, unlock=unlock, report_out=v3_out, verify_git=False)
+    v3_text = v3_out.read_text(encoding="utf-8")
+    assert "donchian|none|none|both|M15|1.5|1.5" in v3_text
+    assert ("ĐI" in v3_text) or ("DỪNG" in v3_text)
+    assert "Chờ chạy thật" not in v3_text
+
+
+def test_v3_blocks_rerun_and_uncommitted_unlock(tmp_path: Path) -> None:
+    import json
+
+    from qlab.data import LockedSplit
+    from qlab.run import run_v3
+
+    _setup_minimal_project(tmp_path, start="2023-01-03 00:00", periods=40)
+    unlock = tmp_path / "unlock.json"
+    unlock.write_text(
+        json.dumps({"ids": ["donchian|none|none|both|M15|1.5|1.5"], "commit": "deadbeef"}),
+        encoding="utf-8",
+    )
+    v3_out = tmp_path / "docs" / "reports" / "V3.md"
+
+    # Uncommitted unlock must raise LockedSplit when verify_git=True
+    with pytest.raises(LockedSplit):
+        run_v3(tmp_path, unlock=unlock, report_out=v3_out, verify_git=True)
+
+    # First run with verify_git=False succeeds and writes V3.md
+    run_v3(tmp_path, unlock=unlock, report_out=v3_out, verify_git=False)
+    assert v3_out.is_file()
+
+    # Second run must raise LockedSplit (already executed)
+    with pytest.raises(LockedSplit, match="(?i)already"):
+        run_v3(tmp_path, unlock=unlock, report_out=v3_out, verify_git=False)
+
+
+def test_v0_simulate_trades_with_prices_and_diff(tmp_path: Path) -> None:
+    from qlab.costs import Costs
+    from qlab.run import simulate_trades_with_prices
+
+    # Build enough M15 bars in London/NY session with a clean Donchian breakout
+    times = pd.date_range("2022-10-03 04:00", periods=40, freq="15min", tz="UTC")
+    highs = np.full(40, 1701.0)
+    lows = np.full(40, 1699.0)
+    opens = np.full(40, 1700.0)
+    closes = np.full(40, 1700.0)
+    # Bar 22 (09:30 UTC, inside London session) breaks above 1701.0
+    closes[22] = 1705.0
+    highs[22] = 1706.0
+    opens[23] = 1705.0
+    highs[23] = 1706.0
+    lows[23] = 1704.0
+    closes[23] = 1705.0
+
+    m1 = pd.DataFrame(
+        {
+            "time": times,
+            "open": opens,
+            "high": highs,
+            "low": lows,
+            "close": closes,
+            "tick_volume": np.full(40, 100.0),
+        }
+    )
+    costs = Costs(spread_by_hour=tuple([0.30] * 24), commission_per_oz=0.05, slip_r=0.02, mult=1.0)
+    py_trades, py_prices = simulate_trades_with_prices(
+        m1, tf="M15", k_sl=1.5, m_tp=1.5, costs=costs, session="both"
+    )
+    assert len(py_trades.time) >= 1
+    assert list(py_prices.columns) == ["entry", "sl", "tp", "exit"]
+    assert len(py_prices) == len(py_trades.time)
+
+    # Write EA CSV intentionally offset by +0.40 on SL -> max_price_diff >= 0.40
+    ea_csv = _write_ea_csv(
+        tmp_path / "ea_v0.csv",
+        py_trades.time,
+        ["BUY" if d > 0 else "SELL" for d in py_trades.direction],
+        entries=list(py_prices["entry"]),
+        sls=[float(v) + 0.40 for v in py_prices["sl"]],
+        tps=list(py_prices["tp"]),
+        exits=list(py_prices["exit"]),
+    )
+    res = compare(py_trades, ea_csv, py_prices=py_prices)
+    assert res.match_rate == 1.0
+    assert res.max_price_diff == pytest.approx(0.40)
