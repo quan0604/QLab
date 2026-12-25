@@ -2,34 +2,33 @@
 
 ## Task hiện tại
 
-Task 2 (nhập và kiểm dữ liệu M1) đã triển khai phần code/test trên `dev`,
-trạng thái **Chờ review** (chờ PO cung cấp dữ liệu M1 thật cho
-`docs/reports/data_quality.md`). Chưa merge `main`.
+Task 3 (chỉ báo và phiên) đã triển khai trên `dev` (sau commit Task 2
+`48f8ff6`), trạng thái **Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Bổ sung `QualityReport` và `ingest(csv, source_tz, root)` vào `qlab/data.py`:
-  - Kiểm cột bắt buộc, `high >= low`, chuyển `source_tz` → UTC.
-  - Từ chối (`ValueError`): dữ liệu `>= 2026-01-01 UTC`, timestamp trùng,
-    `daily_break_hour_utc` ngoài `{21, 22}`.
-  - Báo `gaps` (> 5 phút trong phiên, loại nghỉ cuối tuần và nghỉ ngày 1h).
-  - Ghi `root / "data" / "m1.parquet"` sắp xếp tăng dần UTC.
-- Tạo `tests/test_ingest.py` (6 test cases). TDD: FAIL (`ImportError`) →
-  `python -m pytest -v`: **14 passed**.
-- Tạo `docs/reports/data_quality.md` ghi rõ chưa nạp dữ liệu thật + checklist
-  xuất M1 từ Dukascopy / Exness MT5 và lệnh chạy `ingest()`.
+- Tạo `qlab/indicators.py`:
+  - `resample(m1, tf)` hỗ trợ `M15`/`H1` theo UTC (`label="left", closed="left"`), bỏ nến rỗng.
+  - `ema` (seed SMA), `atr` (Wilder), `rsi` (Wilder), `bollinger` (`ddof=0`),
+    `donchian` (shift 1 loại nến hiện tại), `day_vwap` (reset `00:00 UTC`).
+  - Tất cả chỉ báo trả `np.ndarray` float64, `np.nan` khi chưa đủ warmup.
+- Tạo `qlab/sessions.py`:
+  - `in_session(times_utc, name)` dùng `zoneinfo` (`Europe/London`,
+    `America/New_York`) cho `london`, `newyork`, `both`; hỗ trợ scalar
+    `Timestamp` / `Series` / `DatetimeIndex`, sai tên raise `ValueError`.
+- Tạo `tests/test_indicators.py` và `tests/test_sessions.py` (11 test mới).
+  TDD: FAIL (`ModuleNotFoundError`) → `python -m pytest -v`: **25 passed**.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 2 trên `dev`.
-2. Khi PO cung cấp M1 thật 2017-10-01..2025-12-31, chạy `ingest()` và điền
-   số liệu thật vào `docs/reports/data_quality.md`.
+1. Tech Lead review Task 2 & Task 3 trên nhánh `dev`.
+2. Sau khi đạt, chuyển sang **Task 4** (chi phí và bảng kết cục).
 
 ## Đang chờ PO
 
-- Xác minh nguồn M1 2017–2025 (Dukascopy hoặc Exness MT5) và vị trí tick 2026.
+- Xác minh nguồn M1 2017–2025 (Dukascopy/Exness MT5) cho `data_quality.md`.
 - Xác nhận mức commission XAUUSD thực tế của Exness Raw Spread trước Task 4.
-- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa.
+- Xác minh vị trí tick 2026 và việc H1/H2 cũ đã xem 2026 chưa.
 
 ## Rủi ro, câu hỏi mở
 
