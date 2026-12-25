@@ -2,23 +2,22 @@
 
 ## Task hiện tại
 
-Task 0 (khởi tạo dự án và kế thừa) — đã xong phần implement, đang chờ review
-độc lập trên nhánh `dev`. Chưa merge `main`.
+Task 0 đã **Xong** (reviewed trên `dev`, commit `73d9ec420bad`). Chuyển sang
+**Task 1** (khung dự án và khóa dữ liệu). Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tạo `.gitignore`, `README.md`, `AGENTS.md`, `PLAN.md` (chép nguyên),
-  `STATUS.md`, `HANDOFF.md`, `docs/DECISIONS.md`, `docs/INHERITED.md`.
-- Chép nguyên vẹn (byte-identical với `ac86e68`): `tools/tick_inventory.py`,
-  `tools/gd1_audit.py`. Không chép preset A/B/C, Pine, báo cáo cũ hay dữ liệu thô.
-- Đối chiếu `20891f4`: `tools/gd1_spread_stats.py` không có hàm chấm R riêng
-  (ghi "không tìm thấy" trong `docs/INHERITED.md`, không tự viết lại theo trí nhớ).
+- Tech Lead review Task 0 đạt: đúng 2 nhánh `main`/`dev`, không file thừa,
+  không lộ dữ liệu/secret, `tools/` byte-identical với `ac86e68` (`6ed12c86c6f3`,
+  `383684a21c08`), `20891f4` ghi rõ "không tìm thấy" hàm chấm R.
+- Sửa lỗi wording trong `docs/DECISIONS.md` (`commission_per_oz`: khứ hồi,
+  bỏ chữ "(một chiều)" mâu thuẫn).
 
 ## Việc kế tiếp
 
-1. Review Task 0; nếu đạt thì chuyển `STATUS.md` sang Done và bắt đầu Task 1.
-2. Task 1: `qlab/data.py` (khóa Split), `tests/test_data.py`, `docs/rules.md`,
-   `configs/gates.yaml` theo `PLAN.md`, theo vòng test → review → commit.
+1. Giao brief Task 1 cho agent triển khai trên nhánh `dev`: tạo
+   `qlab/data.py`, `tests/test_data.py`, `docs/rules.md`, `configs/gates.yaml`.
+2. Theo vòng: test FAIL → cài đặt → `pytest` PASS → review độc lập → commit.
 
 ## Đang chờ PO
 

@@ -39,7 +39,7 @@ Ghi nối tiếp các quyết định đã chốt. Mục mới thêm ở cuối,
 2. Tín hiệu xét trên nến đã đóng (`M15`/`H1`), vào ở giá mở nến kế tiếp; kiểm
    lọc `session` theo giờ vào. `asia` lấy M1 `[00:00 UTC, 08:00 Europe/London)`;
    `nyorb` lấy M1 `[09:30, 10:00) America/New_York`.
-3. `commission_per_oz` tính `$/oz` khứ hồi (một chiều);
+3. `commission_per_oz` tính `$/oz` khứ hồi (round-turn, gồm cả mở và đóng lệnh);
    `spread_by_hour` gồm 24 giá trị UTC (0–23) từ trung vị spread tick 2026 × 1.25.
 4. Tag `rules-frozen` gắn trên `dev` sau review Task 6, trước khi chạy dữ liệu
    thị trường thật.

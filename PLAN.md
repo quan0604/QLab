@@ -86,11 +86,11 @@ QLab/
 
 **Files:** Create `README.md`, `AGENTS.md`, `PLAN.md`, `STATUS.md`, `HANDOFF.md`, `.gitignore`, `docs/DECISIONS.md`, `docs/INHERITED.md`
 
-- [ ] `git init` trong folder mới; `.gitignore` loại `data/`, `tmp/`, `*.ex5`, `*.csv` ngoài `tests/`
-- [ ] Chép plan này thành `PLAN.md`; tạo các file còn lại theo mẫu trong prompt Leader
-- [ ] Đọc dự án cũ (chỉ đọc), chép đúng những phần dùng lại: công cụ đối chiếu, kiểm tick (`tools/tick_inventory.py`, `tools/gd1_audit.py` ở `ac86e68`), cách làm tròn lot và audit của EA build `ac86e68`, cách chấm R ở `20891f4`. Không có nguồn thì ghi "không tìm thấy", không viết lại theo trí nhớ
-- [ ] `INHERITED.md`: mỗi dòng gồm file nguồn, commit, file đích, dùng cho task nào. Dữ liệu tick 2026 ghi đường dẫn, không chép
-- [ ] Kiểm `git status` không có dữ liệu thật, tài khoản, token; commit
+- [x] `git init` trong folder mới; `.gitignore` loại `data/`, `tmp/`, `*.ex5`, `*.csv` ngoài `tests/`
+- [x] Chép plan này thành `PLAN.md`; tạo các file còn lại theo mẫu trong prompt Leader
+- [x] Đọc dự án cũ (chỉ đọc), chép đúng những phần dùng lại: công cụ đối chiếu, kiểm tick (`tools/tick_inventory.py`, `tools/gd1_audit.py` ở `ac86e68`), cách làm tròn lot và audit của EA build `ac86e68`, cách chấm R ở `20891f4`. Không có nguồn thì ghi "không tìm thấy", không viết lại theo trí nhớ
+- [x] `INHERITED.md`: mỗi dòng gồm file nguồn, commit, file đích, dùng cho task nào. Dữ liệu tick 2026 ghi đường dẫn, không chép
+- [x] Kiểm `git status` không có dữ liệu thật, tài khoản, token; commit
 
 ### Task 1: Khung dự án và khóa dữ liệu
 

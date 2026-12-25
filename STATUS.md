@@ -2,8 +2,8 @@
 
 | Task | Trạng thái | Agent | Commit | Bằng chứng | Đang chờ |
 |---|---|---|---|---|---|
-| Task 0: Tạo folder dự án và kế thừa | Chờ review | Muse Ember (OpenCode) | — | `git status` sạch file cấm; `tools/` byte-identical với `ac86e68` (SHA-256 khớp); nhánh `dev` | Review độc lập; PO xác nhận broker/commission (trước Task 4) |
-| Task 1: Khung dự án và khóa dữ liệu | Chưa làm | — | — | — | Task 0 qua review |
+| Task 0: Tạo folder dự án và kế thừa | Xong | Muse Ember (OpenCode) | `73d9ec420bad` | `git status` sạch file cấm; `tools/` byte-identical với `ac86e68` (SHA-256 khớp); review Tech Lead đạt (đã sửa wording `commission_per_oz` trong `DECISIONS.md`); nhánh `dev` | — |
+| Task 1: Khung dự án và khóa dữ liệu | Đang làm | — | — | — | Soạn brief & triển khai |
 | Task 2: Nhập và kiểm dữ liệu M1 | Chưa làm | — | — | — | Task 1; PO xác minh nguồn M1 2017–2025 |
 | Task 3: Chỉ báo và phiên | Chưa làm | — | — | — | Task 2 |
 | Task 4: Chi phí và bảng kết cục | Chưa làm | — | — | — | Task 3; PO xác nhận mức commission XAUUSD (Raw Spread) |
