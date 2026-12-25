@@ -238,8 +238,8 @@ Với mỗi lượt và mỗi tổ hợp: rút ngẫu nhiên cùng số tín hi�
 
 **Interfaces — Produces:** `gate_v1(stats, luck_p95) -> (passed: bool, reasons: list[str])`, `gate_v2(...)`, `gate_v3(stats)`; lệnh `python -m qlab.run v1`
 
-- [ ] Test biên: n=199 trượt, n=200 qua; pf=1.15 qua; t bằng `luck_p95` trượt
-- [ ] FAIL → cài đặt → PASS
+- [x] Test biên: n=199 trượt, n=200 qua; pf=1.15 qua; t bằng `luck_p95` trượt
+- [x] FAIL → cài đặt → PASS
 - [ ] Chạy 1.008 tổ hợp trên Discovery và 100 lượt may rủi
 - [ ] `V1.md`: số tổ hợp qua từng điều kiện, ngưỡng may rủi, bảng đủ 1.008 kết quả (cả trượt); commit
 
@@ -247,8 +247,8 @@ Với mỗi lượt và mỗi tổ hợp: rút ngẫu nhiên cùng số tín hi�
 
 **Files:** Modify `gates.py`, `run.py`; Create `docs/reports/V2.md`, `docs/reports/V3.md`
 
-- [ ] Test: "hàng xóm" là tổ hợp khác đúng một khối (không tính tổ hợp bị bỏ); hai chuỗi R ngày tương quan ≥ 0.7 vào cùng nhóm, giữ t cao hơn
-- [ ] FAIL → cài đặt → PASS
+- [x] Test: "hàng xóm" là tổ hợp khác đúng một khối (không tính tổ hợp bị bỏ); hai chuỗi R ngày tương quan ≥ 0.7 vào cùng nhóm, giữ t cao hơn
+- [x] FAIL → cài đặt → PASS
 - [ ] V2 trên Discovery: ≥ 70% hàng xóm có E > 0; chi phí × 1.5 vẫn E > 0; bỏ năm tốt nhất tổng R > 0; giữ ≤ 20
 - [ ] Ghi file unlock (mã tổ hợp + commit), commit **trước** khi mở Validation
 - [ ] V3 trên Validation, chạy một lần: theo `gates.yaml`; giữ ≤ 3
