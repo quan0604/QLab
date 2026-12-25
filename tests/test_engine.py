@@ -179,3 +179,26 @@ def test_load_costs_yaml() -> None:
     assert costs.commission_per_oz >= 0
     assert costs.slip_r == pytest.approx(0.02)
     assert costs.mult == pytest.approx(1.0)
+
+
+def test_entry_at_or_after_2000_utc_is_skipped() -> None:
+    times = pd.date_range("2022-01-03 16:00", "2022-01-03 21:00", freq="1min", tz="UTC")
+    n = len(times)
+    m1 = pd.DataFrame(
+        {
+            "time": times,
+            "open": [2000.0] * n,
+            "high": [2002.0] * n,
+            "low": [1998.0] * n,
+            "close": [2000.0] * n,
+            "tick_volume": [10] * n,
+        }
+    )
+    costs = Costs(spread_by_hour=(0.30,) * 24, commission_per_oz=0.0, slip_r=0.02)
+    out = build_outcomes(m1, "M15", k_sl=1.5, m_tp=1.5, costs=costs)
+    late_mask = out.bar_time >= pd.Timestamp("2022-01-03 19:45", tz="UTC")
+    assert late_mask.any()
+    assert pd.isna(out.r_long[late_mask]).all()
+    assert pd.isna(out.r_short[late_mask]).all()
+    assert out.exit_long[late_mask].isna().all()
+    assert out.exit_short[late_mask].isna().all()

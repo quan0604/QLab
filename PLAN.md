@@ -120,8 +120,8 @@ def test_validation_unlock_max_20(root, unlock_21_ids):
 
 **Interfaces — Produces:** `ingest(csv: Path, source_tz: str, root: Path) -> QualityReport(rows, first, last, duplicates, gaps, daily_break_hour_utc)`
 
-- [ ] Test: dòng trùng thời gian bị từ chối; khoảng trống > 5 phút trong phiên xuất hiện trong `gaps`; `daily_break_hour_utc` phải nằm trong {21, 22}, nếu không thì raise (bắt lỗi nhầm múi giờ)
-- [ ] FAIL → cài đặt → PASS
+- [x] Test: dòng trùng thời gian bị từ chối; khoảng trống > 5 phút trong phiên xuất hiện trong `gaps`; `daily_break_hour_utc` phải nằm trong {21, 22}, nếu không thì raise (bắt lỗi nhầm múi giờ)
+- [x] FAIL → cài đặt → PASS
 - [ ] Nạp M1 XAUUSD từ 2017-10-01 đến 2025-12-31 (Dukascopy; nếu không lấy được thì checklist xuất từ broker cho PO). Không có 2026
 - [ ] Ghi `data_quality.md`: độ phủ từng năm, khoảng trống; commit
 
@@ -131,7 +131,7 @@ def test_validation_unlock_max_20(root, unlock_21_ids):
 
 **Interfaces — Produces:** `resample(m1, tf) -> DataFrame`; `ema(x, n)`, `atr(bars, n=14)`, `rsi(x, n=14)`, `bollinger(x, n=20, k=2)`, `donchian(bars, n=20)`, `day_vwap(m1)` (đều trả numpy, `nan` khi chưa đủ warmup); `in_session(times_utc, name) -> ndarray[bool]`
 
-- [ ] Test:
+- [x] Test:
 
 ```python
 def test_atr_constant_range(): assert atr(bars_with_range(2.0, n=50))[-1] == pytest.approx(2.0)
@@ -142,7 +142,7 @@ def test_us_dst_before_uk_dst():   # 2026-03-10
     assert not in_session(ts("2026-03-10 13:30"), "london")
     assert not in_session(ts("2026-03-10 17:00"), "newyork")
 ```
-- [ ] FAIL → cài đặt → PASS; commit
+- [x] FAIL → cài đặt → PASS; commit
 
 ### Task 4: Chi phí và bảng kết cục
 
@@ -150,7 +150,7 @@ def test_us_dst_before_uk_dst():   # 2026-03-10
 
 **Interfaces — Consumes:** `atr`, `resample`. **Produces:** `Costs(spread_by_hour: tuple[float, ...], commission_per_oz: float, slip_r: float = 0.02, mult: float = 1.0)`; `build_outcomes(m1, tf, k_sl, m_tp, costs) -> Outcomes(bar_time, r_long, r_short, exit_long, exit_short)`
 
-- [ ] Test (entry Bid 2000.00, spread 0.30, ATR 4, SL 1.5 → khoảng SL 6, TP 1.5R → long vào 2000.30, SL 1994.30, TP 2009.30, commission 0):
+- [x] Test (entry Bid 2000.00, spread 0.30, ATR 4, SL 1.5 → khoảng SL 6, TP 1.5R → long vào 2000.30, SL 1994.30, TP 2009.30, commission 0):
 
 ```python
 def test_sl_and_tp_same_minute_is_loss():   # low 1994.00, high 2010.00
@@ -165,7 +165,7 @@ def test_early_close_exits_same_day():
 def test_gap_while_open_uses_real_price():
     assert exit_price(scn) in scn.m1[["open","close"]].values
 ```
-- [ ] FAIL → cài đặt → PASS; commit
+- [x] FAIL → cài đặt → PASS; commit
 
 ### Task 5: Tín hiệu và bộ lọc
 

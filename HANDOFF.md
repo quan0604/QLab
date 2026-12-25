@@ -2,26 +2,25 @@
 
 ## Task hiện tại
 
-Task 4 (chi phí và bảng kết cục) đã triển khai trên `dev` (sau commit Task 3
-`6cbfae7`), trạng thái **Chờ review**. Chưa merge `main`.
+Task 2 (code xong, `Chờ PO` dữ liệu M1 thật), **Task 3 Xong** (`6cbfae7`),
+**Task 4 Xong** (`808e052` + fix biên `entry_idx >= cand_cutoff`). Chuyển sang
+**Task 5** (tín hiệu và bộ lọc). Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tạo `qlab/costs.py`: `Costs` (24 giờ `spread_by_hour`, `commission_per_oz`,
-  `slip_r=0.02`, `mult=1.0`, kiểm không âm) và `load_costs(path)`.
-- Tạo `configs/costs.yaml`: **PLACEHOLDER** chờ PO xác nhận commission Exness
-  Raw Spread và tick 2026 (`spread_by_hour × 1.25`).
-- Tạo `qlab/engine.py`: `Outcomes` và `build_outcomes(m1, tf, k_sl, m_tp, costs)`
-  khớp đúng luật Bid/Ask, SL+TP cùng phút = SL, gap qua SL khớp `open`,
-  TP limit = 0 slip thoát, đóng cửa 20:00 UTC / sớm cuối ngày, giá thật khi gap.
-- Tạo `tests/test_engine.py` (9 test cases, gồm đúng số mẫu `-1.04 / 1.48 / -1.54`,
-  Short đối xứng, commission + `mult=1.5`). TDD: FAIL (`ModuleNotFoundError`) →
-  `python -m pytest -v`: **34 passed**.
+- Tech Lead review Task 2–4: đúng phạm vi, không file thừa, không lộ dữ liệu,
+  đúng 2 nhánh `main`/`dev`.
+- Phát hiện và vá 1 edge case trong `qlab/engine.py`: nếu nến vào mở lúc/sau
+  `20:00 UTC` (`entry_idx >= cand_cutoff`) thì bỏ qua (`nan`/`NaT`), tránh trả
+  về `exit_time < entry_time`. Thêm test hồi quy tương ứng.
+- Chạy `python -m pytest -v`: **35 passed**; tick `PLAN.md`, cập nhật
+  `STATUS.md` và push `origin/dev`.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 2–4 trên nhánh `dev`.
-2. Sau khi đạt, chuyển sang **Task 5** (tín hiệu và bộ lọc).
+1. Giao brief **Task 5** (`qlab/signals.py`, `tests/test_signals.py`) trên `dev`.
+2. Sau Task 5 là **Task 6** (`space.py`, `metrics.py`, `space.yaml`), review
+   đối chiếu toàn bộ luật rồi gắn tag `rules-frozen`.
 
 ## Đang chờ PO
 
@@ -31,6 +30,7 @@ Task 4 (chi phí và bảng kết cục) đã triển khai trên `dev` (sau comm
 
 ## Rủi ro, câu hỏi mở
 
+- `configs/costs.yaml` đang là placeholder (`0.0`); phải điền số thật trước V0/V1.
 - Bare `pytest` chưa tự add `C:\QLab` vào `sys.path`; chạy bằng `python -m pytest`.
 - `tools/tick_inventory.py` import `parity_schema` chưa chép (xử lý khi cần).
 - Repo public: luôn kiểm `git status`/`.gitignore` trước mỗi commit.

@@ -171,6 +171,8 @@ def build_outcomes(
         cand_cutoff = int(np.searchsorted(m1_ns, cutoff_ns, side="left"))
 
         if cand_cutoff <= last_day_idx:
+            if entry_idx >= cand_cutoff:
+                continue
             cutoff_idx = cand_cutoff
             scan_end_idx = cutoff_idx - 1
         else:
