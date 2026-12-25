@@ -20,16 +20,21 @@ class LuckResult:
     max_t_per_perm: list[float]
 
 
-def _year_hour_groups(bar_time: pd.DatetimeIndex) -> list[np.ndarray]:
-    if len(bar_time) == 0:
+def _year_hour_groups(times: pd.DatetimeIndex) -> list[np.ndarray]:
+    if len(times) == 0:
         return []
-    keys = bar_time.year.to_numpy(dtype=np.int64) * 100 + bar_time.hour.to_numpy(
+    valid_pos = np.flatnonzero(times.notna())
+    if len(valid_pos) == 0:
+        return []
+    valid_times = times[valid_pos]
+    keys = valid_times.year.to_numpy(dtype=np.int64) * 100 + valid_times.hour.to_numpy(
         dtype=np.int64
     )
     order = np.argsort(keys, kind="mergesort")
     sorted_keys = keys[order]
+    sorted_pos = valid_pos[order]
     split_pts = np.flatnonzero(np.diff(sorted_keys)) + 1
-    return np.split(order, split_pts)
+    return np.split(sorted_pos, split_pts)
 
 
 def _permute_with_groups(
@@ -93,11 +98,14 @@ def luck_threshold(
             mask = np.asarray(sess_mask, dtype=bool)
         else:
             sig = np.asarray(sig_entry, dtype=np.int8)
-            mask = in_session(out.bar_time, cfg.session)
+            valid_et = np.asarray(out.entry_time.notna(), dtype=bool)
+            mask = np.zeros(len(out.entry_time), dtype=bool)
+            if np.any(valid_et):
+                mask[valid_et] = in_session(out.entry_time[valid_et], cfg.session)
 
-        cache_key = id(out.bar_time)
+        cache_key = id(out.entry_time)
         if cache_key not in group_cache:
-            group_cache[cache_key] = _year_hour_groups(out.bar_time)
+            group_cache[cache_key] = _year_hour_groups(out.entry_time)
         prepared.append((out, sig, mask, group_cache[cache_key]))
 
     max_t_per_perm: list[float] = []

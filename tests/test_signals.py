@@ -182,6 +182,33 @@ def test_trigger_asia_once_per_direction_per_day() -> None:
     assert sig[11] == -1 # first Short break
 
 
+def test_asia_summer_no_late_utc_leak() -> None:
+    # A.1 regression: 2022-07-05 (BST = UTC+1)
+    # Asia window is [00:00 UTC, 08:00 London) = [00:00 UTC, 07:00 UTC)
+    # M1 at 23:30 UTC on 2022-07-05 is 00:30 London on 2022-07-06 -> must NOT leak into 2022-07-05 Asia!
+    times = pd.date_range("2022-07-05 00:00", "2022-07-05 23:45", freq="15min", tz="UTC")
+    high = np.full(len(times), 2000.5)
+    low = np.full(len(times), 1999.5)
+    close = np.full(len(times), 2000.0)
+    open_ = np.full(len(times), 2000.0)
+    # Spike at 23:30 UTC
+    spike_idx = int(np.where(times == pd.Timestamp("2022-07-05 23:30", tz="UTC"))[0][0])
+    high[spike_idx] = 2100.0
+    m1 = pd.DataFrame(
+        {
+            "time": times,
+            "open": open_,
+            "high": high,
+            "low": low,
+            "close": close,
+            "tick_volume": np.full(len(times), 100.0),
+        }
+    )
+    ctx = Context.build(m1, "M15")
+    idx_1000 = int(np.where(ctx.bars["time"] == pd.Timestamp("2022-07-05 10:00", tz="UTC"))[0][0])
+    assert ctx.asia_high[idx_1000] == pytest.approx(2000.5)
+
+
 def test_trigger_nyorb_once_per_direction_per_day() -> None:
     # 2022-01-10 (EST = UTC-5): NY ORB [09:30, 10:00) NY = [14:30, 15:00) UTC
     # M15 bars from 14:00 UTC:

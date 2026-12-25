@@ -181,6 +181,17 @@ def test_load_costs_yaml() -> None:
     assert costs.mult == pytest.approx(1.0)
 
 
+def test_entry_time_matches_first_m1_of_next_bar() -> None:
+    m1 = _build_scenario(entry_open=2000.00, entry_low=1999.00, entry_high=2010.00)
+    out = build_outcomes(m1, "H1", k_sl=1.5, m_tp=1.5, costs=_costs())
+    idx = _signal_bar_idx(out)
+    assert hasattr(out, "entry_time")
+    assert out.bar_time[idx] == pd.Timestamp("2022-01-04 09:00", tz="UTC")
+    assert out.entry_time[idx] == pd.Timestamp("2022-01-04 10:00", tz="UTC")
+    # Warmup bars without valid outcome must have NaT entry_time
+    assert pd.isna(out.entry_time[0])
+
+
 def test_entry_at_or_after_2000_utc_is_skipped() -> None:
     times = pd.date_range("2022-01-03 16:00", "2022-01-03 21:00", freq="1min", tz="UTC")
     n = len(times)

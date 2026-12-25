@@ -42,7 +42,7 @@ def select_trades(
             "signal, outcomes.bar_time, and session_mask must have the same length."
         )
 
-    bar_ns = outcomes.bar_time.as_unit("ns").asi8
+    entry_ns = outcomes.entry_time.as_unit("ns").asi8
     exit_long_ns = outcomes.exit_long.as_unit("ns").asi8
     exit_short_ns = outcomes.exit_short.as_unit("ns").asi8
     r_long = outcomes.r_long
@@ -73,8 +73,8 @@ def select_trades(
         if not np.isfinite(r_val) or exit_ns == _NAT_NS:
             continue
 
-        t_ns = int(bar_ns[i])
-        if t_ns < busy_until_ns:
+        t_ns = int(entry_ns[i])
+        if t_ns == _NAT_NS or t_ns < busy_until_ns:
             continue
 
         day = t_ns // int(_NS_PER_DAY)

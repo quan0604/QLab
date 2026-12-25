@@ -50,3 +50,11 @@ def load_costs(path: Path) -> Costs:
         slip_r=float(data.get("slip_r", 0.02)),
         mult=float(data.get("mult", 1.0)),
     )
+
+
+def require_nonzero_costs(costs: Costs) -> None:
+    if all(v == 0.0 for v in costs.spread_by_hour) and costs.commission_per_oz == 0.0:
+        raise ValueError(
+            "Refusing to run with placeholder zero costs "
+            "(spread_by_hour and commission_per_oz are all 0)."
+        )

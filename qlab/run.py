@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from qlab.costs import Costs, load_costs
+from qlab.costs import Costs, load_costs, require_nonzero_costs
 from qlab.data import Split, load
 from qlab.engine import Outcomes, build_outcomes
 from qlab.gates import (
@@ -178,6 +178,22 @@ def _build_config_signal(
     return np.where(long_ok, 1, np.where(short_ok, -1, 0)).astype(np.int8)
 
 
+def _entry_session_mask(
+    out: Outcomes,
+    session: str,
+    trade_start: pd.Timestamp,
+    trade_end: pd.Timestamp,
+) -> np.ndarray:
+    et = out.entry_time
+    valid_et = np.asarray(et.notna(), dtype=bool)
+    mask = np.zeros(len(et), dtype=bool)
+    if np.any(valid_et):
+        valid_times = et[valid_et]
+        in_win = (valid_times >= trade_start) & (valid_times < trade_end)
+        mask[valid_et] = in_session(valid_times, session) & np.asarray(in_win, dtype=bool)
+    return mask
+
+
 def run_v1(
     root: Path,
     n_perm: int = 100,
@@ -187,6 +203,7 @@ def run_v1(
     root_path = Path(root)
     bars = load(Split.DISCOVERY, root_path)
     costs = load_costs(root_path / "configs" / "costs.yaml")
+    require_nonzero_costs(costs)
     gates_cfg = load_gates(root_path / "configs" / "gates.yaml")
     configs = all_configs(root_path / "configs" / "space.yaml")
 
@@ -194,7 +211,6 @@ def run_v1(
     outcomes_map: dict[tuple[str, float, float], Outcomes] = {}
     contexts: dict[str, Context] = {}
     session_masks: dict[tuple[str, str], np.ndarray] = {}
-    trade_window_masks: dict[str, np.ndarray] = {}
 
     unique_combos = sorted({(c.tf, c.sl, c.tp) for c in configs})
     for tf in sorted({c.tf for c in configs}):
@@ -202,11 +218,6 @@ def run_v1(
 
     for tf, sl, tp in unique_combos:
         outcomes_map[(tf, sl, tp)] = build_outcomes(bars.m1, tf, sl, tp, costs)
-        if tf not in trade_window_masks:
-            bt = outcomes_map[(tf, sl, tp)].bar_time
-            trade_window_masks[tf] = np.asarray(
-                (bt >= bars.trade_start) & (bt < bars.trade_end), dtype=bool
-            )
 
     trig_cache: dict[tuple[str, str], np.ndarray] = {}
     trend_cache: dict[tuple[str, str, int], np.ndarray] = {}
@@ -220,9 +231,9 @@ def run_v1(
         sig = _build_config_signal(cfg, ctx, trig_cache, trend_cache, vol_cache)
         s_key = (cfg.tf, cfg.session)
         if s_key not in session_masks:
-            # Restrict strictly to [trade_start, trade_end) (warmup is indicator-only)
-            session_masks[s_key] = (
-                in_session(out.bar_time, cfg.session) & trade_window_masks[cfg.tf]
+            # Restrict strictly to [trade_start, trade_end) on entry_time (warmup is indicator-only)
+            session_masks[s_key] = _entry_session_mask(
+                out, cfg.session, bars.trade_start, bars.trade_end
             )
         mask = session_masks[s_key]
         signals_map[cfg.id] = (sig, mask)
@@ -258,6 +269,7 @@ def run_v2(
     root_path = Path(root)
     bars = load(Split.DISCOVERY, root_path)
     base_costs = load_costs(root_path / "configs" / "costs.yaml")
+    require_nonzero_costs(base_costs)
     gates_cfg = load_gates(root_path / "configs" / "gates.yaml")
     configs = all_configs(root_path / "configs" / "space.yaml")
 
@@ -274,16 +286,10 @@ def run_v2(
     unique_combos = sorted({(c.tf, c.sl, c.tp) for c in configs})
     base_outcomes: dict[tuple[str, float, float], Outcomes] = {}
     mult_outcomes: dict[tuple[str, float, float], Outcomes] = {}
-    trade_window_masks: dict[str, np.ndarray] = {}
 
     for tf, sl, tp in unique_combos:
         base_outcomes[(tf, sl, tp)] = build_outcomes(bars.m1, tf, sl, tp, base_costs)
         mult_outcomes[(tf, sl, tp)] = build_outcomes(bars.m1, tf, sl, tp, mult_costs)
-        if tf not in trade_window_masks:
-            bt = base_outcomes[(tf, sl, tp)].bar_time
-            trade_window_masks[tf] = np.asarray(
-                (bt >= bars.trade_start) & (bt < bars.trade_end), dtype=bool
-            )
 
     trig_cache: dict[tuple[str, str], np.ndarray] = {}
     trend_cache: dict[tuple[str, str, int], np.ndarray] = {}
@@ -298,8 +304,8 @@ def run_v2(
         sig = _build_config_signal(cfg, contexts[cfg.tf], trig_cache, trend_cache, vol_cache)
         s_key = (cfg.tf, cfg.session)
         if s_key not in session_masks:
-            session_masks[s_key] = (
-                in_session(out.bar_time, cfg.session) & trade_window_masks[cfg.tf]
+            session_masks[s_key] = _entry_session_mask(
+                out, cfg.session, bars.trade_start, bars.trade_end
             )
         mask = session_masks[s_key]
         tr = select_trades(sig, out, mask)
@@ -349,19 +355,14 @@ def run_v3(
     bars = load(Split.VALIDATION, root_path, unlock=unlock_path)
     unlock_ids = set(json.loads(unlock_path.read_text(encoding="utf-8"))["ids"])
     costs = load_costs(root_path / "configs" / "costs.yaml")
+    require_nonzero_costs(costs)
     gates_cfg = load_gates(root_path / "configs" / "gates.yaml")
     selected = [c for c in all_configs(root_path / "configs" / "space.yaml") if c.id in unlock_ids]
 
     contexts = {tf: Context.build(bars.m1, tf) for tf in sorted({c.tf for c in selected})}
     outcomes_map: dict[tuple[str, float, float], Outcomes] = {}
-    trade_window_masks: dict[str, np.ndarray] = {}
     for tf, sl, tp in sorted({(c.tf, c.sl, c.tp) for c in selected}):
         outcomes_map[(tf, sl, tp)] = build_outcomes(bars.m1, tf, sl, tp, costs)
-        if tf not in trade_window_masks:
-            bt = outcomes_map[(tf, sl, tp)].bar_time
-            trade_window_masks[tf] = np.asarray(
-                (bt >= bars.trade_start) & (bt < bars.trade_end), dtype=bool
-            )
 
     trig_cache: dict[tuple[str, str], np.ndarray] = {}
     trend_cache: dict[tuple[str, str, int], np.ndarray] = {}
@@ -371,7 +372,7 @@ def run_v3(
     for cfg in selected:
         out = outcomes_map[(cfg.tf, cfg.sl, cfg.tp)]
         sig = _build_config_signal(cfg, contexts[cfg.tf], trig_cache, trend_cache, vol_cache)
-        mask = in_session(out.bar_time, cfg.session) & trade_window_masks[cfg.tf]
+        mask = _entry_session_mask(out, cfg.session, bars.trade_start, bars.trade_end)
         st = summarize(select_trades(sig, out, mask))
         ok, reasons = gate_v3(st, cfg=gates_cfg)
         results.append((cfg, st, ok, reasons))
