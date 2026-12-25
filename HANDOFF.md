@@ -2,38 +2,37 @@
 
 ## Task hiện tại
 
-Task 5 (`fe09fe5`) và Task 6 (`686840c`) đã **Xong**, đã gắn tag
-**`rules-frozen`** trên `dev` trước khi chạy bất kỳ dữ liệu thị trường thật nào.
-Chuyển sang **Task 7** (V0 — EA mẫu và đối chiếu). Chưa merge `main`.
+Task 7 (V0 — EA mẫu và đối chiếu) đã triển khai trên `dev` (sau tag
+`rules-frozen` = `5e19845`), trạng thái **Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tech Lead review Task 5–6 đối chiếu `docs/rules.md`, `configs/gates.yaml`,
-  `configs/space.yaml`: khớp luật, zero lookahead (H1 đóng trước/tại bar đóng,
-  Asia `[00:00 UTC, 08:00 London)`, NY ORB `[09:30, 10:00) NY`, squeeze dùng
-  `shift(1)`, vol H1 dùng `shift(1)`).
-- Chạy `python -m pytest -v`: **155 passed in 18.16s**.
-- Tick `PLAN.md`, cập nhật `STATUS.md`, gắn tag **`rules-frozen`** và push
-  `origin/dev` + tag.
+- Tạo `qlab/run.py`: `Parity`, `compare(py, ea_csv, py_prices=None, tol_minutes=1)`
+  (ghép 1-1 cùng direction & chênh giờ vào <= tol) và
+  `random_entry_check(outcomes, avg_cost_r, n_trades=10_000, seed=0)`.
+- Tạo `mql5/QLab_RefEA.mq5`: chỉ chạy trong Strategy Tester (`MQL_TESTER`),
+  duy nhất `donchian|none|none|both|M15|1.5|1.5`, ATR(14) Wilder, phiên `both`
+  tự tính DST UK/US, tối đa 1 vị thế / 2 lệnh mỗi ngày UTC, đóng `20:00 UTC`,
+  ghi CSV `MQL5/Files/qlab_ref_ea.csv` (không chứa secret, không tạo `.ex5`).
+- Tạo `docs/reports/V0.md`: trạng thái **Chờ PO chạy Strategy Tester** (không
+  bịa số liệu) kèm checklist 5 bước.
+- Tạo `tests/test_parity.py` (5 test). TDD: FAIL (`ModuleNotFoundError`) →
+  `python -m pytest -q`: **160 passed in 12.40s**.
 
 ## Việc kế tiếp
 
-1. (Mốc PO) Hỏi PO duyệt PR/merge `dev` → `main` tại mốc `rules-frozen` (nếu
-   muốn đồng bộ `main`).
-2. Giao brief **Task 7** (`mql5/QLab_RefEA.mq5`, `tests/test_parity.py`,
-   `qlab/run.py`, `docs/reports/V0.md`) và **Task 8** (`qlab/luck.py`).
+1. Tech Lead review Task 7 trên `dev`.
+2. Tiếp theo là **Task 8** (`qlab/luck.py`, `tests/test_luck.py`).
 
 ## Đang chờ PO
 
 - Duyệt merge `dev` → `main` mốc `rules-frozen` (tùy chọn trước V0).
-- Xác nhận commission XAUUSD (Exness Raw Spread) & vị trí tick 2026 cho `costs.yaml`.
-- Xác minh nguồn M1 2017–2025 (Dukascopy/Exness MT5) cho `data_quality.md`.
-- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa.
+- Chạy Strategy Tester `QLab_RefEA.mq5` kỳ `2022-10-01..2022-12-31` + xuất M1.
+- Xác nhận commission XAUUSD (Exness Raw Spread), tick 2026 & nguồn M1 2017–2025.
 
 ## Rủi ro, câu hỏi mở
 
-- Sau tag `rules-frozen`: không đổi luật/cổng/không gian quét; chỉ sửa lỗi code
-  lệch luật, ghi vào `docs/DECISIONS.md` rồi chạy lại toàn bộ.
+- Sau tag `rules-frozen`: không đổi `docs/rules.md`, `gates.yaml`, `space.yaml`.
 - `configs/costs.yaml` đang là placeholder (`0.0`); phải điền số thật trước V0/V1.
 - Bare `pytest` chưa tự add `C:\QLab` vào `sys.path`; chạy bằng `python -m pytest`.
 - Repo public: luôn kiểm `git status`/`.gitignore` trước mỗi commit.
