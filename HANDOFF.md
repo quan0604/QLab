@@ -2,33 +2,32 @@
 
 ## Task hiện tại
 
-Task 3 (chỉ báo và phiên) đã triển khai trên `dev` (sau commit Task 2
-`48f8ff6`), trạng thái **Chờ review**. Chưa merge `main`.
+Task 4 (chi phí và bảng kết cục) đã triển khai trên `dev` (sau commit Task 3
+`6cbfae7`), trạng thái **Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tạo `qlab/indicators.py`:
-  - `resample(m1, tf)` hỗ trợ `M15`/`H1` theo UTC (`label="left", closed="left"`), bỏ nến rỗng.
-  - `ema` (seed SMA), `atr` (Wilder), `rsi` (Wilder), `bollinger` (`ddof=0`),
-    `donchian` (shift 1 loại nến hiện tại), `day_vwap` (reset `00:00 UTC`).
-  - Tất cả chỉ báo trả `np.ndarray` float64, `np.nan` khi chưa đủ warmup.
-- Tạo `qlab/sessions.py`:
-  - `in_session(times_utc, name)` dùng `zoneinfo` (`Europe/London`,
-    `America/New_York`) cho `london`, `newyork`, `both`; hỗ trợ scalar
-    `Timestamp` / `Series` / `DatetimeIndex`, sai tên raise `ValueError`.
-- Tạo `tests/test_indicators.py` và `tests/test_sessions.py` (11 test mới).
-  TDD: FAIL (`ModuleNotFoundError`) → `python -m pytest -v`: **25 passed**.
+- Tạo `qlab/costs.py`: `Costs` (24 giờ `spread_by_hour`, `commission_per_oz`,
+  `slip_r=0.02`, `mult=1.0`, kiểm không âm) và `load_costs(path)`.
+- Tạo `configs/costs.yaml`: **PLACEHOLDER** chờ PO xác nhận commission Exness
+  Raw Spread và tick 2026 (`spread_by_hour × 1.25`).
+- Tạo `qlab/engine.py`: `Outcomes` và `build_outcomes(m1, tf, k_sl, m_tp, costs)`
+  khớp đúng luật Bid/Ask, SL+TP cùng phút = SL, gap qua SL khớp `open`,
+  TP limit = 0 slip thoát, đóng cửa 20:00 UTC / sớm cuối ngày, giá thật khi gap.
+- Tạo `tests/test_engine.py` (9 test cases, gồm đúng số mẫu `-1.04 / 1.48 / -1.54`,
+  Short đối xứng, commission + `mult=1.5`). TDD: FAIL (`ModuleNotFoundError`) →
+  `python -m pytest -v`: **34 passed**.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 2 & Task 3 trên nhánh `dev`.
-2. Sau khi đạt, chuyển sang **Task 4** (chi phí và bảng kết cục).
+1. Tech Lead review Task 2–4 trên nhánh `dev`.
+2. Sau khi đạt, chuyển sang **Task 5** (tín hiệu và bộ lọc).
 
 ## Đang chờ PO
 
+- Xác nhận commission XAUUSD (Exness Raw Spread) & vị trí tick 2026 cho `costs.yaml`.
 - Xác minh nguồn M1 2017–2025 (Dukascopy/Exness MT5) cho `data_quality.md`.
-- Xác nhận mức commission XAUUSD thực tế của Exness Raw Spread trước Task 4.
-- Xác minh vị trí tick 2026 và việc H1/H2 cũ đã xem 2026 chưa.
+- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa.
 
 ## Rủi ro, câu hỏi mở
 

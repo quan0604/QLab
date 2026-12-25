@@ -1,0 +1,29 @@
+# PLACEHOLDER — chờ PO xác nhận commission Exness Raw Spread và đường dẫn tick 2026 để điền spread_by_hour × 1.25
+spread_by_hour:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+commission_per_oz: 0.0
+slip_r: 0.02
+mult: 1.0
