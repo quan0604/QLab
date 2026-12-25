@@ -11,5 +11,5 @@
 | Task 6: Không gian quét, chỉ số, khóa luật | Xong | Gemini Helium (Antigravity) | `686840c` | `python -m pytest -v`: 155 passed; đối chiếu `rules.md`/`gates.yaml`/`space.yaml` đạt; gắn tag `rules-frozen` trên `dev` | — |
 | Task 7: V0 — EA mẫu và đối chiếu | Chờ PO | Gemini Helium (Antigravity) | `80f7968` | `compare()`, `random_entry_check()`, `QLab_RefEA.mq5` (Tester-only), `test_parity.py` PASS (review đạt); template `V0.md` sẵn | PO chạy Strategy Tester 2022 Q4 + xuất M1/CSV |
 | Task 8: Thước đo may rủi | Xong | Gemini Helium (Antigravity) | `fdbdfa9` | `python -m pytest -q`: 164 passed; không lệch luật sau `rules-frozen`; review Tech Lead đạt | — |
-| Task 9: Chạy V1 | Đang làm | — | — | — | Cài `qlab/gates.py`, `tests/test_gates.py`, lệnh `python -m qlab.run v1`, template `V1.md` |
+| Task 9: Chạy V1 | Chờ review | Gemini Helium (Antigravity) | — | `python -m pytest -q`: 168 passed; đã tạo `qlab/gates.py`, `tests/test_gates.py`, `docs/reports/V1.md`, thêm `run_v1` & CLI `python -m qlab.run v1`; nhánh `dev` | Tech Lead review Task 9; chờ dữ liệu M1 thật, `costs.yaml` thật & qua V0 |
 | Task 10: V2 và V3 | Chưa làm | — | — | — | Task 9; PO duyệt unlock Validation |

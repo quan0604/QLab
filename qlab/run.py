@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,8 +8,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from qlab.engine import Outcomes
-from qlab.metrics import Trades
+from qlab.costs import load_costs
+from qlab.data import Split, load
+from qlab.engine import Outcomes, build_outcomes
+from qlab.gates import gate_v1, load_gates
+from qlab.luck import LuckResult, luck_threshold
+from qlab.metrics import Stats, Trades, select_trades, summarize
+from qlab.sessions import in_session
+from qlab.signals import Context, trend_ok, trigger, vol_ok
+from qlab.space import Config, all_configs
 
 _REQUIRED_EA_COLS = (
     "entry_time_utc",
@@ -132,3 +140,114 @@ def random_entry_check(
         "expected_neg_cost": expected_neg_cost,
         "within_3se": within_3se,
     }
+
+
+def _build_config_signal(
+    cfg: Config,
+    ctx: Context,
+    trig_cache: dict[tuple[str, str], np.ndarray],
+    trend_cache: dict[tuple[str, str, int], np.ndarray],
+    vol_cache: dict[tuple[str, str], np.ndarray],
+) -> np.ndarray:
+    t_key = (cfg.tf, cfg.trigger)
+    if t_key not in trig_cache:
+        trig_cache[t_key] = trigger(cfg.trigger, ctx)
+    raw = trig_cache[t_key]
+
+    v_key = (cfg.tf, cfg.vol)
+    if v_key not in vol_cache:
+        vol_cache[v_key] = vol_ok(cfg.vol, ctx)
+    v_mask = vol_cache[v_key]
+
+    for d in (1, -1):
+        tr_key = (cfg.tf, cfg.trend, d)
+        if tr_key not in trend_cache:
+            trend_cache[tr_key] = trend_ok(cfg.trend, ctx, d)
+
+    long_ok = (raw == 1) & trend_cache[(cfg.tf, cfg.trend, 1)] & v_mask
+    short_ok = (raw == -1) & trend_cache[(cfg.tf, cfg.trend, -1)] & v_mask
+    return np.where(long_ok, 1, np.where(short_ok, -1, 0)).astype(np.int8)
+
+
+def run_v1(
+    root: Path,
+    n_perm: int = 100,
+    seed: int = 0,
+) -> tuple[list[tuple[Config, Stats, bool, list[str]]], LuckResult]:
+    """Run V1 scan across all 1,008 configs strictly on Split.DISCOVERY."""
+    root_path = Path(root)
+    bars = load(Split.DISCOVERY, root_path)
+    costs = load_costs(root_path / "configs" / "costs.yaml")
+    gates_cfg = load_gates(root_path / "configs" / "gates.yaml")
+    configs = all_configs(root_path / "configs" / "space.yaml")
+
+    # Precompute 8 outcome tables (2 tf x 2 sl x 2 tp)
+    outcomes_map: dict[tuple[str, float, float], Outcomes] = {}
+    contexts: dict[str, Context] = {}
+    session_masks: dict[tuple[str, str], np.ndarray] = {}
+    trade_window_masks: dict[str, np.ndarray] = {}
+
+    unique_combos = sorted({(c.tf, c.sl, c.tp) for c in configs})
+    for tf in sorted({c.tf for c in configs}):
+        contexts[tf] = Context.build(bars.m1, tf)
+
+    for tf, sl, tp in unique_combos:
+        outcomes_map[(tf, sl, tp)] = build_outcomes(bars.m1, tf, sl, tp, costs)
+        if tf not in trade_window_masks:
+            bt = outcomes_map[(tf, sl, tp)].bar_time
+            trade_window_masks[tf] = np.asarray(
+                (bt >= bars.trade_start) & (bt < bars.trade_end), dtype=bool
+            )
+
+    trig_cache: dict[tuple[str, str], np.ndarray] = {}
+    trend_cache: dict[tuple[str, str, int], np.ndarray] = {}
+    vol_cache: dict[tuple[str, str], np.ndarray] = {}
+    signals_map: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    stats_map: dict[str, Stats] = {}
+
+    for cfg in configs:
+        ctx = contexts[cfg.tf]
+        out = outcomes_map[(cfg.tf, cfg.sl, cfg.tp)]
+        sig = _build_config_signal(cfg, ctx, trig_cache, trend_cache, vol_cache)
+        s_key = (cfg.tf, cfg.session)
+        if s_key not in session_masks:
+            # Restrict strictly to [trade_start, trade_end) (warmup is indicator-only)
+            session_masks[s_key] = (
+                in_session(out.bar_time, cfg.session) & trade_window_masks[cfg.tf]
+            )
+        mask = session_masks[s_key]
+        signals_map[cfg.id] = (sig, mask)
+        stats_map[cfg.id] = summarize(select_trades(sig, out, mask))
+
+    luck = luck_threshold(configs, outcomes_map, signals_map, n_perm=n_perm, seed=seed)
+
+    results: list[tuple[Config, Stats, bool, list[str]]] = []
+    for cfg in configs:
+        st = stats_map[cfg.id]
+        passed, reasons = gate_v1(st, luck.p95_max_t, cfg=gates_cfg)
+        results.append((cfg, st, passed, reasons))
+    return results, luck
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="qlab.run")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_v1 = sub.add_parser("v1", help="Run V1 scan on Discovery split.")
+    p_v1.add_argument("--root", type=Path, default=Path("."))
+    p_v1.add_argument("--n-perm", type=int, default=100)
+    p_v1.add_argument("--seed", type=int, default=0)
+
+    args = parser.parse_args(argv)
+    if args.command == "v1":
+        results, luck = run_v1(args.root, n_perm=args.n_perm, seed=args.seed)
+        passed_count = sum(1 for _, _, ok, _ in results if ok)
+        print(
+            f"V1 complete: {len(results)} configs scanned, "
+            f"{passed_count} passed, luck p95_max_t={luck.p95_max_t:.4f}"
+        )
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

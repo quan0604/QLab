@@ -2,24 +2,27 @@
 
 ## Task hiện tại
 
-Task 7 (code xong, **`Chờ PO`** chạy Strategy Tester) và **Task 8 Xong**
-(`fdbdfa9`). Chuyển sang **Task 9** (`qlab/gates.py`, `tests/test_gates.py`,
-`qlab.run v1`, `docs/reports/V1.md`). Chưa merge `main`.
+Task 9 (cổng V1 và lệnh chạy V1) đã triển khai phần code/test/template trên
+`dev` (từ `1436f5a`), trạng thái **Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tech Lead review Task 7 (`80f7968`) và Task 8 (`fdbdfa9`):
-  - `git diff rules-frozen -- docs/rules.md configs/gates.yaml configs/space.yaml` rỗng.
-  - `QLab_RefEA.mq5` khóa `MQL_TESTER`, cố định 1 tổ hợp, đúng luật DST/ATR/Donchian.
-  - `compare()`, `random_entry_check()`, `permute_signal()`, `luck_threshold()` đúng spec.
-  - `python -m pytest -q`: **164 passed in 13.11s**.
-- Tick `PLAN.md`, cập nhật `STATUS.md` và push `origin/dev`.
+- Tạo `qlab/gates.py`: `load_gates()` (đọc `configs/gates.yaml`),
+  `gate_v1(stats, luck_p95)` (dùng `t > luck_p95` nghiêm ngặt, trả đủ lý do
+  trượt) và `gate_v3(stats)`.
+- Sửa `qlab/run.py`: thêm `run_v1(root, n_perm=100, seed=0)` và CLI
+  `python -m qlab.run v1` (tính sẵn 8 bảng `Outcomes` trên `Split.DISCOVERY`,
+  lọc đúng `[trade_start, trade_end)`, quét 1.008 tổ hợp + `luck_threshold`).
+- Tạo `docs/reports/V1.md`: template chờ dữ liệu M1 thật, `costs.yaml` thật
+  và qua V0 (không ghi số liệu giả).
+- Tạo `tests/test_gates.py` (4 test biên). TDD: FAIL (`ModuleNotFoundError`) →
+  `python -m pytest -q`: **168 passed in 13.39s**.
 
 ## Việc kế tiếp
 
-1. Giao brief **Task 9** (cài cổng `gate_v1`/`gate_v2`/`gate_v3` + CLI
-   `python -m qlab.run v1` + template `V1.md`) và **Task 10** (phần code).
-2. Khi PO cung cấp dữ liệu thật + commission và qua **V0**, chạy thật V1 → V2 → V3.
+1. Tech Lead review Task 9 trên `dev`.
+2. Tiếp theo là **Task 10** (bổ sung `gate_v2`, hàng xóm, gom nhóm tương quan
+   trong `qlab/gates.py`, template `V2.md`/`V3.md`).
 
 ## Đang chờ PO
 
