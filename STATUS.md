@@ -10,6 +10,6 @@
 | Task 5: Tín hiệu và bộ lọc | Xong | Gemini Helium (Antigravity) | `fe09fe5` | `python -m pytest -v`: 155 passed (100/100 `test_no_lookahead` PASS); review Tech Lead đạt | — |
 | Task 6: Không gian quét, chỉ số, khóa luật | Xong | Gemini Helium (Antigravity) | `686840c` | `python -m pytest -v`: 155 passed; đối chiếu `rules.md`/`gates.yaml`/`space.yaml` đạt; gắn tag `rules-frozen` trên `dev` | — |
 | Task 7: V0 — EA mẫu và đối chiếu | Chờ review | Gemini Helium (Antigravity) | — | `python -m pytest -q`: 160 passed; đã tạo `mql5/QLab_RefEA.mq5`, `qlab/run.py`, `tests/test_parity.py`, `docs/reports/V0.md`; nhánh `dev` | Tech Lead review Task 7; PO chạy Strategy Tester |
-| Task 8: Thước đo may rủi | Chưa làm | — | — | — | Task 7 (V0 qua) |
+| Task 8: Thước đo may rủi | Chờ review | Gemini Helium (Antigravity) | — | `python -m pytest -q`: 164 passed; đã tạo `qlab/luck.py`, `tests/test_luck.py`; nhánh `dev` | Tech Lead review Task 8 |
 | Task 9: Chạy V1 | Chưa làm | — | — | — | Task 8 |
 | Task 10: V2 và V3 | Chưa làm | — | — | — | Task 9; PO duyệt unlock Validation |

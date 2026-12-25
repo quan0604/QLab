@@ -2,31 +2,30 @@
 
 ## Task hiện tại
 
-Task 7 (V0 — EA mẫu và đối chiếu) đã triển khai trên `dev` (sau tag
-`rules-frozen` = `5e19845`), trạng thái **Chờ review**. Chưa merge `main`.
+Task 8 (thước đo may rủi) đã triển khai trên `dev` (tiếp nối sau Task 7
+`80f7968`), trạng thái **Chờ review**. Chưa merge `main`.
 
 ## Đã xong lần này
 
-- Tạo `qlab/run.py`: `Parity`, `compare(py, ea_csv, py_prices=None, tol_minutes=1)`
-  (ghép 1-1 cùng direction & chênh giờ vào <= tol) và
-  `random_entry_check(outcomes, avg_cost_r, n_trades=10_000, seed=0)`.
-- Tạo `mql5/QLab_RefEA.mq5`: chỉ chạy trong Strategy Tester (`MQL_TESTER`),
-  duy nhất `donchian|none|none|both|M15|1.5|1.5`, ATR(14) Wilder, phiên `both`
-  tự tính DST UK/US, tối đa 1 vị thế / 2 lệnh mỗi ngày UTC, đóng `20:00 UTC`,
-  ghi CSV `MQL5/Files/qlab_ref_ea.csv` (không chứa secret, không tạo `.ex5`).
-- Tạo `docs/reports/V0.md`: trạng thái **Chờ PO chạy Strategy Tester** (không
-  bịa số liệu) kèm checklist 5 bước.
-- Tạo `tests/test_parity.py` (5 test). TDD: FAIL (`ModuleNotFoundError`) →
-  `python -m pytest -q`: **160 passed in 12.40s**.
+- Tạo `qlab/luck.py`:
+  - `LuckResult(p95_max_t, max_t_per_perm)`.
+  - `permute_signal(signal, bar_time, rng)`: hoán vị không hoàn lại, bảo toàn
+    chính xác số tín hiệu theo `(year_utc, hour_utc, direction)`.
+  - `luck_threshold(configs, outcomes, signals, n_perm=100, seed=0)`: cache
+    nhóm `(year, hour)`, lấy `max(t)` trong các tổ hợp `n >= 200` mỗi lượt,
+    tính `p95_max_t = percentile(95)`.
+- Tạo `tests/test_luck.py` (4 test). TDD: FAIL (`ModuleNotFoundError`) →
+  `python -m pytest -q`: **164 passed in 13.17s**.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 7 trên `dev`.
-2. Tiếp theo là **Task 8** (`qlab/luck.py`, `tests/test_luck.py`).
+1. Tech Lead review Task 7 & Task 8 trên `dev`.
+2. Tiếp theo là **Task 9** (`qlab/gates.py`, `tests/test_gates.py`,
+   `docs/reports/V1.md`).
 
 ## Đang chờ PO
 
-- Duyệt merge `dev` → `main` mốc `rules-frozen` (tùy chọn trước V0).
+- Duyệt merge `dev` → `main` mốc `rules-frozen` (tùy chọn).
 - Chạy Strategy Tester `QLab_RefEA.mq5` kỳ `2022-10-01..2022-12-31` + xuất M1.
 - Xác nhận commission XAUUSD (Exness Raw Spread), tick 2026 & nguồn M1 2017–2025.
 
