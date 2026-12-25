@@ -173,8 +173,8 @@ def test_gap_while_open_uses_real_price():
 
 **Interfaces — Produces:** `trigger(name: str, ctx: Context) -> ndarray[int8]` (+1/-1/0); `trend_ok(name, ctx, direction) -> ndarray[bool]`; `vol_ok(name, ctx) -> ndarray[bool]`; `Context.build(m1, tf)`
 
-- [ ] Test cho mỗi trigger một chuỗi nến dựng sẵn: ra đúng +1 tại nến thỏa luật, chuỗi đối xứng ra −1, nến thiếu một điều kiện ra 0
-- [ ] Test không nhìn trước, cho cả 8 trigger và các bộ lọc, hai khung:
+- [x] Test cho mỗi trigger một chuỗi nến dựng sẵn: ra đúng +1 tại nến thỏa luật, chuỗi đối xứng ra −1, nến thiếu một điều kiện ra 0
+- [x] Test không nhìn trước, cho cả 8 trigger và các bộ lọc, hai khung:
 
 ```python
 @pytest.mark.parametrize("cut", random_cuts(50, seed=1))
@@ -183,7 +183,7 @@ def test_no_lookahead(name, m1, cut):
     part = trigger(name, Context.build(m1[m1.time < cut], "M15"))
     assert np.array_equal(full[:len(part) - 1], part[:-1])
 ```
-- [ ] FAIL → cài đặt → PASS; commit
+- [x] FAIL → cài đặt → PASS; commit
 
 ### Task 6: Không gian quét, chỉ số, khóa luật
 
@@ -191,7 +191,7 @@ def test_no_lookahead(name, m1, cut):
 
 **Interfaces — Produces:** `all_configs() -> list[Config]`; `select_trades(signal, outcomes, session_mask, max_per_day=2) -> Trades(time, direction, r)`; `summarize(trades) -> Stats(n, pf, e, t, years_positive, max_dd, total_r_without_best_year)`
 
-- [ ] Test:
+- [x] Test:
 
 ```python
 def test_count(): 
@@ -205,8 +205,8 @@ def test_stats():
     assert s.pf == 1.5 and s.e == 0.25
 def test_dd(): assert summarize(trades([-1, -1])).max_dd == pytest.approx(0.004994, abs=1e-6)
 ```
-- [ ] FAIL → cài đặt (`t = e / (std/√n)`) → PASS
-- [ ] Reviewer độc lập đối chiếu `rules.md`, `gates.yaml`, `space.yaml` với code; commit; tag `rules-frozen`
+- [x] FAIL → cài đặt (`t = e / (std/√n)`) → PASS
+- [x] Reviewer độc lập đối chiếu `rules.md`, `gates.yaml`, `space.yaml` với code; commit; tag `rules-frozen`
 
 ### Task 7: V0 — EA mẫu và đối chiếu
 
