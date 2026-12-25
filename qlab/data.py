@@ -80,6 +80,10 @@ def _validate_unlock(unlock: Path | None) -> list[str]:
     if not all(isinstance(item, str) and bool(item.strip()) for item in ids):
         raise LockedSplit("Every unlock ID must be a non-empty string.")
 
+    commit = payload.get("commit")
+    if not isinstance(commit, str) or not commit.strip():
+        raise LockedSplit("Unlock JSON must contain a non-empty string key 'commit'.")
+
     return ids
 
 

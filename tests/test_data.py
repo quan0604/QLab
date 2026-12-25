@@ -122,6 +122,19 @@ def test_validation_rejects_empty_or_invalid_unlock(
         load(Split.VALIDATION, data_root, unlock=blank_id)
 
 
+def test_validation_requires_commit_in_unlock(data_root: Path, tmp_path: Path) -> None:
+    # Missing "commit" key
+    no_commit = tmp_path / "no_commit.json"
+    no_commit.write_text(json.dumps({"ids": ["combo_1"]}), encoding="utf-8")
+    with pytest.raises(LockedSplit):
+        load(Split.VALIDATION, data_root, unlock=no_commit)
+
+    # Empty or whitespace-only "commit"
+    empty_commit = _write_unlock(tmp_path / "empty_commit.json", ["combo_1"], commit="   ")
+    with pytest.raises(LockedSplit):
+        load(Split.VALIDATION, data_root, unlock=empty_commit)
+
+
 def test_gates_yaml_matches_plan() -> None:
     gates_path = Path(__file__).resolve().parent.parent / "configs" / "gates.yaml"
     assert gates_path.is_file()

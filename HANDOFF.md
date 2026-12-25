@@ -2,33 +2,34 @@
 
 ## Task hiện tại
 
-Task 9 (cổng V1 và lệnh chạy V1) đã triển khai phần code/test/template trên
-`dev` (từ `1436f5a`), trạng thái **Chờ review**. Chưa merge `main`.
+**Toàn bộ code/test/template Task 0 → Task 10 đã hoàn tất** trên `dev`.
+Task 9 (`fb121e1`) và Task 10 đang ở trạng thái **Chờ review**. Chưa merge
+`main`, chưa tạo `configs/unlock_validation.json`.
 
 ## Đã xong lần này
 
-- Tạo `qlab/gates.py`: `load_gates()` (đọc `configs/gates.yaml`),
-  `gate_v1(stats, luck_p95)` (dùng `t > luck_p95` nghiêm ngặt, trả đủ lý do
-  trượt) và `gate_v3(stats)`.
-- Sửa `qlab/run.py`: thêm `run_v1(root, n_perm=100, seed=0)` và CLI
-  `python -m qlab.run v1` (tính sẵn 8 bảng `Outcomes` trên `Split.DISCOVERY`,
-  lọc đúng `[trade_start, trade_end)`, quét 1.008 tổ hợp + `luck_threshold`).
-- Tạo `docs/reports/V1.md`: template chờ dữ liệu M1 thật, `costs.yaml` thật
-  và qua V0 (không ghi số liệu giả).
-- Tạo `tests/test_gates.py` (4 test biên). TDD: FAIL (`ModuleNotFoundError`) →
-  `python -m pytest -q`: **168 passed in 13.39s**.
+- Sửa `qlab/gates.py`: thêm `neighbors()`, `daily_r_series()`,
+  `dedup_by_correlation(threshold=0.7, keep=20)`, `gate_v2()` (tỷ lệ hàng xóm
+  `E > 0 >= 0.70`, `e_cost_mult > 0`, `total_r_without_best_year > 0`).
+- Sửa `qlab/data.py`: siết `_validate_unlock` bắt buộc thêm `"commit"` chuỗi
+  không rỗng.
+- Sửa `qlab/run.py`: thêm `run_v2()`, `run_v3()` và CLI `v2`/`v3`.
+- Tạo template `docs/reports/V2.md` & `docs/reports/V3.md` (không bịa số liệu).
+- Sửa `tests/test_gates.py` & `tests/test_data.py` (+4 test). TDD: FAIL
+  (`ImportError`) → `python -m pytest -q`: **172 passed in 13.23s**.
 
 ## Việc kế tiếp
 
-1. Tech Lead review Task 9 trên `dev`.
-2. Tiếp theo là **Task 10** (bổ sung `gate_v2`, hàng xóm, gom nhóm tương quan
-   trong `qlab/gates.py`, template `V2.md`/`V3.md`).
+1. Tech Lead review Task 9 & Task 10 trên `dev` và kiểm `rules-frozen`.
+2. Khi PO cung cấp dữ liệu thật + commission, chạy theo thứ tự:
+   `ingest()` → V0 → V1 → V2 (commit unlock JSON) → V3 (chạy 1 lần).
 
 ## Đang chờ PO
 
+- Xác minh nguồn M1 2017–2025 (Dukascopy/Exness MT5) cho `data_quality.md`.
+- Xác nhận commission XAUUSD (Exness Raw Spread) & tick 2026 cho `costs.yaml`.
 - Chạy Strategy Tester `QLab_RefEA.mq5` kỳ `2022-10-01..2022-12-31` + xuất M1/CSV.
-- Xác nhận commission XAUUSD (Exness Raw Spread), tick 2026 & nguồn M1 2017–2025.
-- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa.
+- Xác minh H1/H2 cũ đã xem dữ liệu 2026 chưa; duyệt merge `main` khi sẵn sàng.
 
 ## Rủi ro, câu hỏi mở
 
