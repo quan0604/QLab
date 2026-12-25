@@ -98,7 +98,7 @@ QLab/
 
 **Interfaces — Produces:** `class Split(Enum): DISCOVERY, VALIDATION, HOLDOUT`; `load(split: Split, root: Path, unlock: Path | None = None) -> Bars`; `Bars(m1: DataFrame[time, open, high, low, close, tick_volume], trade_start: Timestamp, trade_end: Timestamp)`; `class LockedSplit(Exception)`.
 
-- [ ] Viết test (fixture tạo dữ liệu giả 2017–2026):
+- [x] Viết test (fixture tạo dữ liệu giả 2017–2026):
 
 ```python
 def test_discovery_has_no_future(root):
@@ -110,9 +110,9 @@ def test_validation_needs_unlock(root):
 def test_validation_unlock_max_20(root, unlock_21_ids):
     with pytest.raises(LockedSplit): load(Split.VALIDATION, root, unlock_21_ids)
 ```
-- [ ] `pytest tests/test_data.py` → FAIL
-- [ ] Cài đặt. `gates.yaml` ghi đúng: V1 `n>=200, pf>=1.15, e>=0.08, years_positive>=3, t>luck_p95`; V2 `neighbor_share>=0.70, cost_mult=1.5, total_without_best_year>0, corr_group=0.7, keep<=20`; V3 `pf>=1.20, e>=0.08, years_positive>=2, max_dd<=0.15, keep<=3`
-- [ ] `pytest` → PASS; commit
+- [x] `pytest tests/test_data.py` → FAIL
+- [x] Cài đặt. `gates.yaml` ghi đúng: V1 `n>=200, pf>=1.15, e>=0.08, years_positive>=3, t>luck_p95`; V2 `neighbor_share>=0.70, cost_mult=1.5, total_without_best_year>0, corr_group=0.7, keep<=20`; V3 `pf>=1.20, e>=0.08, years_positive>=2, max_dd<=0.15, keep<=3`
+- [x] `pytest` → PASS; commit
 
 ### Task 2: Nhập và kiểm dữ liệu M1
 
