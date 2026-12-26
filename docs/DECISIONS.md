@@ -101,3 +101,22 @@ Ghi nối tiếp các quyết định đã chốt. Mục mới thêm ở cuối,
     `> 0` (`0.05625`–`0.13875 $/oz`). Không dùng tick OANDA cũ.
 - Nguồn M1 `2020-10..2025-12`: PO chọn **xuất từ MT5 sau khi chỉnh
   `Max bars in chart = Unlimited`**.
+
+## 11. Quy tắc chạy lại V0 (đồng bộ spread, custom symbol, kiểm `2022-11-03`)
+
+- Ngày 2026-12-26: V0 lần đầu **CHƯA ĐẠT**, không chạy V1, không nới tiêu chí.
+- Đồng bộ đầu vào cho V0 parity: cả Python và EA dùng cùng spread của quý kiểm
+  `Q4 2022` (`--spread-file data/spread_q4_2022.json`, trung vị `0.062 $/oz`).
+  Đây chỉ là đồng bộ đầu vào, **không đổi** quy tắc `max_price_diff <= 1 spread`.
+- Độ phủ dữ liệu M1 thật thực tế bắt đầu từ **`2021-07-02 10:06 UTC`** (đã lọc bỏ
+  `3.479` nến gộp D1/H1 trước đó).
+- So sánh spread thật `2021–2023` (trung vị `0.0620 $/oz` cả 24 giờ) với mô
+  hình `2026 × 1.25`: 23/24 giờ mô hình cao hơn (`0.1000–0.13875`); riêng giờ
+  **`H21 UTC`** mô hình thấp hơn (`0.05625 < 0.0620`, ngoài phiên London/NY và
+  sau giờ đóng lệnh `20:00 UTC`).
+- Giải thích lệnh lệch `2022-11-03`: lệnh trước (`08:30`) chạm TP trong phút
+  `09:45` (`09:45:03` trên EA). Python đặt `busy_until_ns = 09:45:00` và kiểm
+  `t_ns < busy_until_ns` nên vào lệnh mới ngay `09:45:00`; EA chỉ mở lệnh mới ở
+  tín hiệu kế tiếp `11:30:00`.
+- `commission_per_oz = 0.07` vẫn là giá trị tạm; chờ đối chiếu bằng lệnh demo
+  `0.01` lot khi market mở cửa.
