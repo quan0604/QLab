@@ -240,8 +240,8 @@ Với mỗi lượt và mỗi tổ hợp: rút ngẫu nhiên cùng số tín hi�
 
 - [x] Test biên: n=199 trượt, n=200 qua; pf=1.15 qua; t bằng `luck_p95` trượt
 - [x] FAIL → cài đặt → PASS
-- [ ] Chạy 1.008 tổ hợp trên Discovery và 100 lượt may rủi
-- [ ] `V1.md`: số tổ hợp qua từng điều kiện, ngưỡng may rủi, bảng đủ 1.008 kết quả (cả trượt); commit
+- [x] Chạy 1.008 tổ hợp trên Discovery và 100 lượt may rủi
+- [x] `V1.md`: số tổ hợp qua từng điều kiện, ngưỡng may rủi, bảng đủ 1.008 kết quả (cả trượt); commit
 
 ### Task 10: V2 và V3
 
