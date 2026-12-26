@@ -211,7 +211,7 @@ def _write_v1_report(
     all_pass = sum(1 for _, _, ok, _ in results if ok)
 
     lines = [
-        "# Báo cáo V1 — Quét 1.008 tổ hợp trên Discovery (2018–2022)",
+        "# Báo cáo V1 — Quét 1.008 tổ hợp trên Discovery (2021–2023)",
         "",
         "**Trạng thái:** Đã chạy.",
         "",
@@ -249,7 +249,7 @@ def _write_v2_report(
     rows: list[tuple[Config, float, float, float, bool, bool, list[str]]],
 ) -> None:
     lines = [
-        "# Báo cáo V2 — Kiểm bền vững và gom nhóm tương quan trên Discovery (2018–2022)",
+        "# Báo cáo V2 — Kiểm bền vững và gom nhóm tương quan trên Discovery (2021–2023)",
         "",
         "**Trạng thái:** Đã chạy.",
         "",
@@ -279,7 +279,7 @@ def _write_v3_report(
     passed = [item for item in results if item[2]][:keep]
     verdict = "ĐI" if passed else "DỪNG"
     lines = [
-        "# Báo cáo V3 — Kiểm Validation (2023–2025, chạy một lần)",
+        "# Báo cáo V3 — Kiểm Validation (2024–2025, chạy một lần)",
         "",
         "**Trạng thái:** Đã chạy.",
         "",

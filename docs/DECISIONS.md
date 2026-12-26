@@ -66,3 +66,22 @@ Ghi nối tiếp các quyết định đã chốt. Mục mới thêm ở cuối,
   - B.8: thêm `requirements.txt`.
 - **Không đổi** `docs/rules.md`, `configs/gates.yaml`, `configs/space.yaml`
   (giữ nguyên tag `rules-frozen`).
+
+## 9. Đổi mốc dữ liệu và cổng `rules-v2` (2026-12-26, PO duyệt trước mọi lần chạy thật)
+
+- Lý do: PO muốn dùng dữ liệu gần hơn; chưa có bất kỳ lần chạy dữ liệu thị
+  trường thật nào.
+- Mốc mới:
+  - Warmup: từ `2020-10-01`.
+  - Discovery: `2021-01-01` đến `2023-12-31` (`[2021-01-01, 2024-01-01)` UTC).
+  - Validation: `2024-01-01` đến `2025-12-31` (`[2024-01-01, 2026-01-01)` UTC).
+  - Holdout 2026: **vẫn khóa hoàn toàn**.
+- Cổng `configs/gates.yaml`:
+  - `v1.years_positive`: `3` → `2` (trên 3 năm Discovery 2021–2023).
+  - `v3.years_positive`: giữ `2` (trên 2 năm Validation 2024–2025).
+  - Mọi ngưỡng khác và `configs/space.yaml` giữ nguyên.
+- Chi phí (theo duyệt PO): dùng demo **Exness Raw Spread** (không dùng tick OANDA
+  cũ); commission lấy từ lịch sử một lệnh demo `0.01` lot đổi ra `$/oz` khứ
+  hồi và đối chiếu biểu phí Exness; `spread_by_hour` = trung vị tick 2026 của
+  chính demo này theo giờ UTC × `1.25` (chỉ lấy spread).
+- Gắn tag mới **`rules-v2`**, giữ nguyên các tag cũ (`rules-frozen`, `engine-v2`).

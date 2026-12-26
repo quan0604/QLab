@@ -230,7 +230,7 @@ def test_v1_v2_v3_write_reports(tmp_path: Path) -> None:
 
     from qlab.run import run_v1, run_v2, run_v3
 
-    _setup_minimal_project(tmp_path, start="2023-01-03 00:00", periods=100)
+    _setup_minimal_project(tmp_path, start="2024-01-03 00:00", periods=100)
     # Also add a Discovery bar block so run_v1/v2 have data
     disc_times = pd.date_range("2022-01-03 00:00", periods=100, freq="15min", tz="UTC")
     disc_df = pd.DataFrame(
@@ -278,7 +278,7 @@ def test_v3_blocks_rerun_and_uncommitted_unlock(tmp_path: Path) -> None:
     from qlab.data import LockedSplit
     from qlab.run import run_v3
 
-    _setup_minimal_project(tmp_path, start="2023-01-03 00:00", periods=40)
+    _setup_minimal_project(tmp_path, start="2024-01-03 00:00", periods=40)
     unlock = tmp_path / "unlock.json"
     unlock.write_text(
         json.dumps({"ids": ["donchian|none|none|both|M15|1.5|1.5"], "commit": "deadbeef"}),
@@ -356,7 +356,7 @@ def test_v3_one_shot_lock_ignores_report_out(tmp_path: Path) -> None:
     from qlab.data import LockedSplit
     from qlab.run import run_v3
 
-    _setup_minimal_project(tmp_path, start="2023-01-03 00:00", periods=40)
+    _setup_minimal_project(tmp_path, start="2024-01-03 00:00", periods=40)
     unlock = tmp_path / "unlock.json"
     unlock.write_text(
         json.dumps({"ids": ["donchian|none|none|both|M15|1.5|1.5"], "commit": "abc123"}),
