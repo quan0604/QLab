@@ -20,8 +20,8 @@ def ts(value: str) -> pd.Timestamp:
 def data_root(tmp_path: Path) -> Path:
     data_dir = tmp_path / "data"
     data_dir.mkdir(parents=True)
-    # Daily bars covering 2017-10-01 .. 2026-03-01 UTC (warmup, discovery, validation, holdout)
-    times = pd.date_range("2017-10-01", "2026-03-01", freq="D", tz="UTC")
+    # Daily bars covering 2020-10-01 .. 2026-03-01 UTC (warmup, discovery, validation, holdout)
+    times = pd.date_range("2020-10-01", "2026-03-01", freq="D", tz="UTC")
     n = len(times)
     df = pd.DataFrame(
         {
@@ -46,13 +46,13 @@ def test_discovery_has_no_future(data_root: Path) -> None:
     bars = load(Split.DISCOVERY, data_root)
     assert isinstance(bars, Bars)
     assert list(bars.m1.columns) == EXPECTED_COLS
-    assert bars.trade_start == ts("2018-01-01")
-    assert bars.trade_end == ts("2023-01-01")
+    assert bars.trade_start == ts("2021-01-01")
+    assert bars.trade_end == ts("2024-01-01")
     assert bars.m1["time"].dt.tz is not None
     assert str(bars.m1["time"].dt.tz) == "UTC"
     assert bars.m1["time"].is_monotonic_increasing
-    assert bars.m1["time"].min() < ts("2018-01-01")
-    assert bars.m1["time"].max() < ts("2023-01-01")
+    assert bars.m1["time"].min() < ts("2021-01-01")
+    assert bars.m1["time"].max() < ts("2024-01-01")
 
 
 def test_holdout_always_locked(data_root: Path, tmp_path: Path) -> None:
@@ -83,12 +83,12 @@ def test_validation_valid_unlock_has_no_2026(
     bars = load(Split.VALIDATION, data_root, unlock=unlock)
     assert isinstance(bars, Bars)
     assert list(bars.m1.columns) == EXPECTED_COLS
-    assert bars.trade_start == ts("2023-01-01")
+    assert bars.trade_start == ts("2024-01-01")
     assert bars.trade_end == ts("2026-01-01")
     assert bars.m1["time"].dt.tz is not None
     assert str(bars.m1["time"].dt.tz) == "UTC"
     assert bars.m1["time"].is_monotonic_increasing
-    assert bars.m1["time"].min() < ts("2023-01-01")
+    assert bars.m1["time"].min() < ts("2024-01-01")
     assert bars.m1["time"].max() < ts("2026-01-01")
 
 
@@ -144,7 +144,7 @@ def test_gates_yaml_matches_plan() -> None:
             "n": 200,
             "pf": 1.15,
             "e": 0.08,
-            "years_positive": 3,
+            "years_positive": 2,
             "t_gt_luck_p95": True,
         },
         "v2": {

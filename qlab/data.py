@@ -18,9 +18,9 @@ _DAILY_BREAK_MAX_MINUTES = 75
 _GAP_ALERT_MINUTES = 5
 _WEEKEND_MIN_MINUTES = 24 * 60
 
-_DISCOVERY_START = pd.Timestamp("2018-01-01", tz="UTC")
-_DISCOVERY_END = pd.Timestamp("2023-01-01", tz="UTC")
-_VALIDATION_START = pd.Timestamp("2023-01-01", tz="UTC")
+_DISCOVERY_START = pd.Timestamp("2021-01-01", tz="UTC")
+_DISCOVERY_END = pd.Timestamp("2024-01-01", tz="UTC")
+_VALIDATION_START = pd.Timestamp("2024-01-01", tz="UTC")
 _VALIDATION_END = pd.Timestamp("2026-01-01", tz="UTC")
 _HOLDOUT_START = pd.Timestamp("2026-01-01", tz="UTC")
 
@@ -139,7 +139,9 @@ def _detect_daily_break_and_gaps(
         )
         is_daily_break = _DAILY_BREAK_MIN_MINUTES <= diff_min <= _DAILY_BREAK_MAX_MINUTES
         if is_daily_break:
-            break_start_hour = (prev_ts + pd.Timedelta(minutes=1)).hour
+            # Round break start to nearest hour so brokers closing at 20:56-20:59 (summer)
+            # map cleanly to 21 UTC and 21:56-21:59 (winter) map cleanly to 22 UTC.
+            break_start_hour = (prev_ts + pd.Timedelta(minutes=30)).hour
             break_hours[break_start_hour] += 1
         else:
             break_start_hour = -1

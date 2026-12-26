@@ -2,7 +2,7 @@ v1:
   n: 200
   pf: 1.15
   e: 0.08
-  years_positive: 3
+  years_positive: 2
   t_gt_luck_p95: true
 v2:
   neighbor_share: 0.70

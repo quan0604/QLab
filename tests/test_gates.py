@@ -22,7 +22,7 @@ def _stats(
     pf: float = 1.15,
     e: float = 0.08,
     t: float = 2.5,
-    years_positive: int = 3,
+    years_positive: int = 2,
     max_dd: float = 0.10,
     total_r_without_best_year: float = 5.0,
 ) -> Stats:
@@ -42,7 +42,7 @@ def test_load_gates_matches_yaml() -> None:
     assert cfg["v1"]["n"] == 200
     assert cfg["v1"]["pf"] == 1.15
     assert cfg["v1"]["e"] == 0.08
-    assert cfg["v1"]["years_positive"] == 3
+    assert cfg["v1"]["years_positive"] == 2
     assert cfg["v1"]["t_gt_luck_p95"] is True
     assert cfg["v3"]["pf"] == 1.20
     assert cfg["v3"]["max_dd"] == 0.15
@@ -52,7 +52,7 @@ def test_gate_v1_exact_boundaries() -> None:
     luck_p95 = 2.0
 
     # All exact pass thresholds with t strictly > luck_p95
-    ok, reasons = gate_v1(_stats(n=200, pf=1.15, e=0.08, t=2.0001, years_positive=3), luck_p95)
+    ok, reasons = gate_v1(_stats(n=200, pf=1.15, e=0.08, t=2.0001, years_positive=2), luck_p95)
     assert ok is True
     assert reasons == []
 
@@ -71,8 +71,8 @@ def test_gate_v1_exact_boundaries() -> None:
     assert ok is False
     assert any("e" in r for r in reasons)
 
-    # years_positive = 2 fails
-    ok, reasons = gate_v1(_stats(years_positive=2, t=2.5), luck_p95)
+    # years_positive = 1 fails (v1 requires >= 2 of 3 years)
+    ok, reasons = gate_v1(_stats(years_positive=1, t=2.5), luck_p95)
     assert ok is False
     assert any("years_positive" in r for r in reasons)
 

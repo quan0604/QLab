@@ -133,3 +133,28 @@ def test_ingest_rejects_invalid_ohlc(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="(?i)ohlc|high"):
         ingest(csv_path, "UTC", tmp_path / "proj")
+
+
+def test_ingest_handles_early_2057_summer_break_utc(tmp_path: Path) -> None:
+    # Exness summer XAUUSD closes at 20:57 UTC and reopens at 22:01 UTC (64 min break)
+    rows = []
+    for day in ("2022-07-05", "2022-07-06"):
+        t_all = pd.date_range(f"{day} 00:00", f"{day} 23:59", freq="1min", tz="UTC")
+        keep = (t_all <= pd.Timestamp(f"{day} 20:57", tz="UTC")) | (
+            t_all >= pd.Timestamp(f"{day} 22:01", tz="UTC")
+        )
+        for ts in t_all[keep]:
+            rows.append(
+                {
+                    "time": ts.strftime("%Y-%m-%d %H:%M:%S"),
+                    "open": 1800.0,
+                    "high": 1800.5,
+                    "low": 1799.5,
+                    "close": 1800.0,
+                    "tick_volume": 50,
+                }
+            )
+    csv_path = _write_csv(pd.DataFrame(rows), tmp_path / "exness_summer.csv")
+    report = ingest(csv_path, "UTC", tmp_path / "proj")
+    assert report.daily_break_hour_utc == 21
+    assert report.gaps == []

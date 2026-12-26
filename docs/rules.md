@@ -1,7 +1,7 @@
 ## Global Constraints
 
 - Chỉ XAUUSD, trong ngày. Thời gian lưu và tính bằng UTC.
-- Discovery 2018-01-01..2022-12-31; Validation 2023-01-01..2025-12-31; Holdout 2026 **khóa hoàn toàn** trong plan này. Được nạp nến trước kỳ để warmup, không được giao dịch trên đó.
+- Discovery 2021-01-01..2023-12-31; Validation 2024-01-01..2025-12-31; Holdout 2026 **khóa hoàn toàn** trong plan này. Được nạp nến trước kỳ (warmup từ 2020-10-01), không được giao dịch trên đó.
 - Luật, cổng và không gian quét được commit và gắn tag `rules-frozen` **trước** lần chạy đầu tiên trên dữ liệu thị trường. Sau tag này chỉ sửa lỗi code lệch với luật; ghi vào `docs/DECISIONS.md` rồi chạy lại toàn bộ.
 - Mọi chỉ số tính sau chi phí, đơn vị R. Winrate không phải tiêu chí.
 - Mỗi lần một vị thế, tối đa 2 lệnh mỗi ngày UTC, đóng hết lúc 20:00 UTC (03:00 VN). Không chốt từng phần, không dời BE, không trailing.

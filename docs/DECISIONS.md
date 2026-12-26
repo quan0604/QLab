@@ -66,3 +66,57 @@ Ghi nối tiếp các quyết định đã chốt. Mục mới thêm ở cuối,
   - B.8: thêm `requirements.txt`.
 - **Không đổi** `docs/rules.md`, `configs/gates.yaml`, `configs/space.yaml`
   (giữ nguyên tag `rules-frozen`).
+
+## 9. Đổi mốc dữ liệu và cổng `rules-v2` (2026-12-26, PO duyệt trước mọi lần chạy thật)
+
+- Lý do: PO muốn dùng dữ liệu gần hơn; chưa có bất kỳ lần chạy dữ liệu thị
+  trường thật nào.
+- Mốc mới:
+  - Warmup: từ `2020-10-01`.
+  - Discovery: `2021-01-01` đến `2023-12-31` (`[2021-01-01, 2024-01-01)` UTC).
+  - Validation: `2024-01-01` đến `2025-12-31` (`[2024-01-01, 2026-01-01)` UTC).
+  - Holdout 2026: **vẫn khóa hoàn toàn**.
+- Cổng `configs/gates.yaml`:
+  - `v1.years_positive`: `3` → `2` (trên 3 năm Discovery 2021–2023).
+  - `v3.years_positive`: giữ `2` (trên 2 năm Validation 2024–2025).
+  - Mọi ngưỡng khác và `configs/space.yaml` giữ nguyên.
+- Chi phí (theo duyệt PO): dùng demo **Exness Raw Spread** (không dùng tick OANDA
+  cũ); commission lấy từ lịch sử một lệnh demo `0.01` lot đổi ra `$/oz` khứ
+  hồi và đối chiếu biểu phí Exness; `spread_by_hour` = trung vị tick 2026 của
+  chính demo này theo giờ UTC × `1.25` (chỉ lấy spread).
+- Gắn tag mới **`rules-v2`**, giữ nguyên các tag cũ (`rules-frozen`, `engine-v2`).
+
+## 10. Điền `configs/costs.yaml` (commission tạm thời & spread 2026 demo Exness)
+
+- Ngày 2026-12-26 (thứ Bảy, market `XAUUSD` đóng cửa nên chưa đặt được lệnh
+  demo `0.01` lot).
+- Theo PO duyệt:
+  - `commission_per_oz: 0.07` `$/oz` khứ hồi — **dùng tạm** theo biểu phí chính
+    thức Exness Raw Spread (`$3.50/lot` mỗi chiều = `$7.00/lot` khứ hồi, chia
+    `100 oz/lot`). **Chờ đối chiếu lại bằng 1 lệnh demo `0.01` lot khi market
+    mở cửa**; nếu khác thì cập nhật lại `configs/costs.yaml` và chạy lại.
+  - `spread_by_hour`: trung vị `ask - bid` từ **26.591.842 tick 2026** của
+    chính demo `Exness-MT5Trial7` (lấy mẫu đều cả 12 tháng: `2026-01-05` đến
+    `2026-12-17 UTC`, chỉ đọc spread, không đọc tín hiệu) × `1.25`. Mọi giờ đều
+    `> 0` (`0.05625`–`0.13875 $/oz`). Không dùng tick OANDA cũ.
+- Nguồn M1 `2020-10..2025-12`: PO chọn **xuất từ MT5 sau khi chỉnh
+  `Max bars in chart = Unlimited`**.
+
+## 11. Quy tắc chạy lại V0 (đồng bộ spread, custom symbol, kiểm `2022-11-03`)
+
+- Ngày 2026-12-26: V0 lần đầu **CHƯA ĐẠT**, không chạy V1, không nới tiêu chí.
+- Đồng bộ đầu vào cho V0 parity: cả Python và EA dùng cùng spread của quý kiểm
+  `Q4 2022` (`--spread-file data/spread_q4_2022.json`, trung vị `0.062 $/oz`).
+  Đây chỉ là đồng bộ đầu vào, **không đổi** quy tắc `max_price_diff <= 1 spread`.
+- Độ phủ dữ liệu M1 thật thực tế bắt đầu từ **`2021-07-02 10:06 UTC`** (đã lọc bỏ
+  `3.479` nến gộp D1/H1 trước đó).
+- So sánh spread thật `2021–2023` (trung vị `0.0620 $/oz` cả 24 giờ) với mô
+  hình `2026 × 1.25`: 23/24 giờ mô hình cao hơn (`0.1000–0.13875`); riêng giờ
+  **`H21 UTC`** mô hình thấp hơn (`0.05625 < 0.0620`, ngoài phiên London/NY và
+  sau giờ đóng lệnh `20:00 UTC`).
+- Giải thích lệnh lệch `2022-11-03`: lệnh trước (`08:30`) chạm TP trong phút
+  `09:45` (`09:45:03` trên EA). Python đặt `busy_until_ns = 09:45:00` và kiểm
+  `t_ns < busy_until_ns` nên vào lệnh mới ngay `09:45:00`; EA chỉ mở lệnh mới ở
+  tín hiệu kế tiếp `11:30:00`.
+- `commission_per_oz = 0.07` vẫn là giá trị tạm; chờ đối chiếu bằng lệnh demo
+  `0.01` lot khi market mở cửa.

@@ -2,39 +2,37 @@
 
 ## Task hiện tại
 
-Đợt 1 (**A.1–A.4**, commit `ae6c6f2`) và Đợt 2 (**B.5–B.8, C.9, C.11**) đã
-hoàn tất trên nhánh **`dev`** sau mốc `main` tại `805071d`. **Chưa merge `main`,
-chưa gắn tag `engine-v2`.**
+**Kết thúc plan nghiên cứu — KẾT LUẬN: DỪNG tại V1 (`0 / 1.008` qua cổng).**
+Không chạy V2, không tạo `configs/unlock_validation.json`, không mở
+Validation (`2024–2025`), không đụng Holdout (`2026`).
 
 ## Đã xong lần này
 
-- Đợt 1 (`ae6c6f2`): sửa nhìn trước `asia` mùa hè (`_date_ord(m1_lon) == m1_utc_day`),
-  thêm `Outcomes.entry_time` và đồng bộ `select_trades`/`luck`/`run` theo
-  `entry_time`, thêm `require_nonzero_costs()` chặn placeholder `0.0`.
-- Đợt 2:
-  - B.5: `run_v1`/`run_v2`/`run_v3` ghi báo cáo đầy đủ vào `docs/reports/V{1,2,3}.md`
-    (hỗ trợ `--report-out`).
-  - B.6: `run_v3` chặn chạy lại nếu `V3.md` đã có kết quả thật và kiểm tra file
-    `unlock` đã được commit trong git (`verify_git=True` mặc định).
-  - B.7: thêm `simulate_trades_with_prices()`, `run_v0()`, CLI `python -m qlab.run v0`.
-  - B.8: tạo `requirements.txt` (`numpy, pandas, pyyaml, pyarrow, pytest, tzdata`).
-  - C.9: ghi mục 7 & 8 vào `docs/DECISIONS.md`; giữ nguyên `rules-frozen`.
+- Chạy thật **`python -m qlab.run v1 --root . --n-perm 100 --seed 0`** trên
+  Discovery `2021-07-02..2023-12-31` (`882.270` nến M1 thật Exness, `24m19s`):
+  - Ngưỡng may rủi (`p95_max_t`, 100 lượt): **`2.4499`**.
+  - Qua `n >= 200`: `511` | `pf >= 1.15`: `67` | `e >= 0.08`: `44` |
+    `years_positive >= 2`: `176` | **`t > luck_p95`: `0`**.
+  - **Tổng qua V1: `0 / 1.008`**.
+- Ghi bảng đầy đủ 1.008 dòng vào `docs/reports/V1.md`, tick `PLAN.md`, cập
+  nhật `STATUS.md` và push `origin/dev`.
 
 ## Việc kế tiếp
 
-1. Review Đợt 1–2 trên `dev`; nếu đạt, mở PR `dev` → `main` để PO duyệt merge
-   và gắn tag `engine-v2`.
-2. Khi PO cung cấp dữ liệu thật + commission, chạy: `ingest()` → `v0` → `v1`
-   → `v2 --unlock-out configs/unlock_validation.json` → commit unlock → `v3`.
+1. PO quyết định duyệt merge **PR #3** (`rules-v2` + `costs.yaml` + `data_quality.md`
+   + `V0 PASS` + `V1 = 0/1.008`).
+2. Nếu muốn thử vòng nghiên cứu mới (giả thuyết khác / khung lớn hơn / thêm
+   dữ liệu `2018–2021` từ Dukascopy): lập **plan mới** (tuyệt đối không sửa
+   lại cổng để cứu lần chạy này).
 
 ## Đang chờ PO
 
-- Nguồn M1 2017–2025, tick 2026 & commission XAUUSD (Exness Raw Spread).
-- Chạy Strategy Tester `QLab_RefEA.mq5` kỳ `2022-10-01..2022-12-31` + xuất M1/CSV.
-- Duyệt PR `dev` → `main` sau review Đợt 1–2 (trước đây `main` ở `805071d`).
+- Duyệt merge **PR #3**: `https://github.com/quan0604/QLab/pull/3`.
+- Quyết định đóng vòng nghiên cứu này (DỪNG) hay lập plan nghiên cứu mới.
 
 ## Rủi ro, câu hỏi mở
 
-- `tools/tick_inventory.py` import `parity_schema` chưa chép (xử lý khi làm inventory tick 2026).
-- `configs/costs.yaml` đang là placeholder (`0.0`); `run_v1/v2/v3` sẽ từ chối chạy.
-- Bare `pytest` chưa tự add `C:\QLab` vào `sys.path`; chạy bằng `python -m pytest`.
+- Validation (`2024–2025`) và Holdout (`2026`) **chưa từng bị mở hay đọc tín
+  hiệu** — hoàn toàn nguyên vẹn cho plan sau (nếu có).
+- `commission_per_oz = 0.07` đã khớp Contract Spec MT5 (`3.5 USD/lô` mỗi chiều),
+  vẫn nên kiểm lại 1 lệnh demo `0.01` lot khi market mở nếu chạy dự án mới.

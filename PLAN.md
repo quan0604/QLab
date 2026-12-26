@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Chỉ XAUUSD, trong ngày. Thời gian lưu và tính bằng UTC.
-- Discovery 2018-01-01..2022-12-31; Validation 2023-01-01..2025-12-31; Holdout 2026 **khóa hoàn toàn** trong plan này. Được nạp nến trước kỳ để warmup, không được giao dịch trên đó.
+- Discovery 2021-01-01..2023-12-31; Validation 2024-01-01..2025-12-31; Holdout 2026 **khóa hoàn toàn** trong plan này. Được nạp nến trước kỳ (warmup từ 2020-10-01), không được giao dịch trên đó.
 - Luật, cổng và không gian quét được commit và gắn tag `rules-frozen` **trước** lần chạy đầu tiên trên dữ liệu thị trường. Sau tag này chỉ sửa lỗi code lệch với luật; ghi vào `docs/DECISIONS.md` rồi chạy lại toàn bộ.
 - Mọi chỉ số tính sau chi phí, đơn vị R. Winrate không phải tiêu chí.
 - Mỗi lần một vị thế, tối đa 2 lệnh mỗi ngày UTC, đóng hết lúc 20:00 UTC (03:00 VN). Không chốt từng phần, không dời BE, không trailing.
@@ -98,11 +98,11 @@ QLab/
 
 **Interfaces — Produces:** `class Split(Enum): DISCOVERY, VALIDATION, HOLDOUT`; `load(split: Split, root: Path, unlock: Path | None = None) -> Bars`; `Bars(m1: DataFrame[time, open, high, low, close, tick_volume], trade_start: Timestamp, trade_end: Timestamp)`; `class LockedSplit(Exception)`.
 
-- [x] Viết test (fixture tạo dữ liệu giả 2017–2026):
+- [x] Viết test (fixture tạo dữ liệu giả 2020–2026):
 
 ```python
 def test_discovery_has_no_future(root):
-    assert load(Split.DISCOVERY, root).m1.time.max() < ts("2023-01-01")
+    assert load(Split.DISCOVERY, root).m1.time.max() < ts("2024-01-01")
 def test_holdout_always_locked(root, any_unlock):
     with pytest.raises(LockedSplit): load(Split.HOLDOUT, root, any_unlock)
 def test_validation_needs_unlock(root):
@@ -111,7 +111,7 @@ def test_validation_unlock_max_20(root, unlock_21_ids):
     with pytest.raises(LockedSplit): load(Split.VALIDATION, root, unlock_21_ids)
 ```
 - [x] `pytest tests/test_data.py` → FAIL
-- [x] Cài đặt. `gates.yaml` ghi đúng: V1 `n>=200, pf>=1.15, e>=0.08, years_positive>=3, t>luck_p95`; V2 `neighbor_share>=0.70, cost_mult=1.5, total_without_best_year>0, corr_group=0.7, keep<=20`; V3 `pf>=1.20, e>=0.08, years_positive>=2, max_dd<=0.15, keep<=3`
+- [x] Cài đặt. `gates.yaml` ghi đúng: V1 `n>=200, pf>=1.15, e>=0.08, years_positive>=2, t>luck_p95`; V2 `neighbor_share>=0.70, cost_mult=1.5, total_without_best_year>0, corr_group=0.7, keep<=20`; V3 `pf>=1.20, e>=0.08, years_positive>=2, max_dd<=0.15, keep<=3`
 - [x] `pytest` → PASS; commit
 
 ### Task 2: Nhập và kiểm dữ liệu M1
@@ -122,7 +122,7 @@ def test_validation_unlock_max_20(root, unlock_21_ids):
 
 - [x] Test: dòng trùng thời gian bị từ chối; khoảng trống > 5 phút trong phiên xuất hiện trong `gaps`; `daily_break_hour_utc` phải nằm trong {21, 22}, nếu không thì raise (bắt lỗi nhầm múi giờ)
 - [x] FAIL → cài đặt → PASS
-- [ ] Nạp M1 XAUUSD từ 2017-10-01 đến 2025-12-31 (Dukascopy; nếu không lấy được thì checklist xuất từ broker cho PO). Không có 2026
+- [ ] Nạp M1 XAUUSD từ 2020-10-01 đến 2025-12-31 (Dukascopy; nếu không lấy được thì checklist xuất từ broker cho PO). Không có 2026
 - [ ] Ghi `data_quality.md`: độ phủ từng năm, khoảng trống; commit
 
 ### Task 3: Chỉ báo và phiên
@@ -216,7 +216,7 @@ def test_dd(): assert summarize(trades([-1, -1])).max_dd == pytest.approx(0.0049
 
 - [x] Test: hai danh sách giống hệt → 1.0; thiếu 1 trên 20 → 0.95; lệch hướng không tính là khớp
 - [x] EA chỉ chạy tổ hợp `donchian|none|none|both|M15|1.5|1.5`, chỉ trong Strategy Tester
-- [x] Checklist PO: chạy Tester 2022-10-01..2022-12-31 (kỳ Discovery), xuất M1 cùng kỳ và CSV lệnh. Broker không có 2022 thì chọn quý khác trong Discovery
+- [x] Checklist PO: chạy Tester trên một quý trong 2021–2023 (kỳ Discovery) mà demo có đủ M1, xuất M1 cùng kỳ và CSV lệnh
 - [ ] Python chạy trên M1 của broker: khớp thời điểm và hướng ≥ 95%, chênh SL/TP ≤ một spread
 - [ ] Vào ngẫu nhiên 10.000 lệnh trên Discovery: expectancy bằng âm chi phí trung bình trong phạm vi 3 sai số chuẩn
 - [x] Ghi `V0.md`; commit. **Không qua V0 thì dừng, sửa engine**
@@ -240,8 +240,8 @@ Với mỗi lượt và mỗi tổ hợp: rút ngẫu nhiên cùng số tín hi�
 
 - [x] Test biên: n=199 trượt, n=200 qua; pf=1.15 qua; t bằng `luck_p95` trượt
 - [x] FAIL → cài đặt → PASS
-- [ ] Chạy 1.008 tổ hợp trên Discovery và 100 lượt may rủi
-- [ ] `V1.md`: số tổ hợp qua từng điều kiện, ngưỡng may rủi, bảng đủ 1.008 kết quả (cả trượt); commit
+- [x] Chạy 1.008 tổ hợp trên Discovery và 100 lượt may rủi
+- [x] `V1.md`: số tổ hợp qua từng điều kiện, ngưỡng may rủi, bảng đủ 1.008 kết quả (cả trượt); commit
 
 ### Task 10: V2 và V3
 
