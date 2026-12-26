@@ -1,29 +1,35 @@
-# PLACEHOLDER — chờ PO xác nhận commission Exness Raw Spread và đường dẫn tick 2026 để điền spread_by_hour × 1.25
+# Exness-MT5Trial7 XAUUSD demo (Raw Spread)
+# spread_by_hour: median spread (ask - bid) from 26,591,842 ticks across all 12 months
+#   of 2026 (2026-01-05 .. 2026-12-17 UTC, stratified 3 windows/month, spread only) x 1.25.
+# commission_per_oz: 0.07 USD/oz round-turn (PROVISIONAL per official Exness Raw Spread
+#   schedule: $3.50/lot per side = $7.00/lot round-turn / 100 oz). Pending verification
+#   with a live 0.01 lot demo trade when the market reopens (see docs/DECISIONS.md #10).
+account_type: raw_spread
 spread_by_hour:
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-  - 0.0
-commission_per_oz: 0.0
+  - 0.1125
+  - 0.1
+  - 0.1
+  - 0.1
+  - 0.1
+  - 0.1
+  - 0.1
+  - 0.11125
+  - 0.1125
+  - 0.1125
+  - 0.1125
+  - 0.1125
+  - 0.1125
+  - 0.1125
+  - 0.1
+  - 0.1
+  - 0.1
+  - 0.1
+  - 0.11125
+  - 0.1125
+  - 0.1
+  - 0.05625
+  - 0.13875
+  - 0.1
+commission_per_oz: 0.07
 slip_r: 0.02
 mult: 1.0

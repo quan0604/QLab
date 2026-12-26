@@ -85,3 +85,19 @@ Ghi nối tiếp các quyết định đã chốt. Mục mới thêm ở cuối,
   hồi và đối chiếu biểu phí Exness; `spread_by_hour` = trung vị tick 2026 của
   chính demo này theo giờ UTC × `1.25` (chỉ lấy spread).
 - Gắn tag mới **`rules-v2`**, giữ nguyên các tag cũ (`rules-frozen`, `engine-v2`).
+
+## 10. Điền `configs/costs.yaml` (commission tạm thời & spread 2026 demo Exness)
+
+- Ngày 2026-12-26 (thứ Bảy, market `XAUUSD` đóng cửa nên chưa đặt được lệnh
+  demo `0.01` lot).
+- Theo PO duyệt:
+  - `commission_per_oz: 0.07` `$/oz` khứ hồi — **dùng tạm** theo biểu phí chính
+    thức Exness Raw Spread (`$3.50/lot` mỗi chiều = `$7.00/lot` khứ hồi, chia
+    `100 oz/lot`). **Chờ đối chiếu lại bằng 1 lệnh demo `0.01` lot khi market
+    mở cửa**; nếu khác thì cập nhật lại `configs/costs.yaml` và chạy lại.
+  - `spread_by_hour`: trung vị `ask - bid` từ **26.591.842 tick 2026** của
+    chính demo `Exness-MT5Trial7` (lấy mẫu đều cả 12 tháng: `2026-01-05` đến
+    `2026-12-17 UTC`, chỉ đọc spread, không đọc tín hiệu) × `1.25`. Mọi giờ đều
+    `> 0` (`0.05625`–`0.13875 $/oz`). Không dùng tick OANDA cũ.
+- Nguồn M1 `2020-10..2025-12`: PO chọn **xuất từ MT5 sau khi chỉnh
+  `Max bars in chart = Unlimited`**.
