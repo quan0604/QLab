@@ -474,6 +474,8 @@ def run_v0(
     report_out: Path | None = None,
     random_n_trades: int = 10_000,
     seed: int = 0,
+    trade_start: str | None = None,
+    trade_end: str | None = None,
 ) -> tuple[Parity, bool, dict[str, float | bool] | None]:
     """Run V0 parity comparison + random_entry_check and write V0 report."""
     root_path = Path(root)
@@ -498,6 +500,22 @@ def run_v0(
     py_trades, py_prices = simulate_trades_with_prices(
         df, tf="M15", k_sl=1.5, m_tp=1.5, costs=costs, session="both", trigger_name="donchian"
     )
+    if trade_start is not None or trade_end is not None:
+        keep_mask = np.ones(len(py_trades.time), dtype=bool)
+        if trade_start is not None:
+            ts_start = pd.Timestamp(trade_start)
+            ts_start = ts_start.tz_localize("UTC") if ts_start.tzinfo is None else ts_start.tz_convert("UTC")
+            keep_mask &= np.asarray(py_trades.time >= ts_start, dtype=bool)
+        if trade_end is not None:
+            ts_end = pd.Timestamp(trade_end)
+            ts_end = ts_end.tz_localize("UTC") if ts_end.tzinfo is None else ts_end.tz_convert("UTC")
+            keep_mask &= np.asarray(py_trades.time < ts_end, dtype=bool)
+        py_trades = Trades(
+            time=py_trades.time[keep_mask],
+            direction=py_trades.direction[keep_mask],
+            r=py_trades.r[keep_mask],
+        )
+        py_prices = py_prices.loc[keep_mask].reset_index(drop=True)
     parity = compare(py_trades, Path(ea_csv), py_prices=py_prices, tol_minutes=tol_minutes)
     max_allowed_diff = float(max(costs.spread_by_hour) * costs.mult)
 
@@ -769,6 +787,8 @@ def main(argv: list[str] | None = None) -> int:
     p_v0.add_argument("--report-out", type=Path, default=None)
     p_v0.add_argument("--n-trades", type=int, default=10_000)
     p_v0.add_argument("--seed", type=int, default=0)
+    p_v0.add_argument("--trade-start", type=str, default=None)
+    p_v0.add_argument("--trade-end", type=str, default=None)
 
     p_v1 = sub.add_parser("v1", help="Run V1 scan on Discovery split.")
     p_v1.add_argument("--root", type=Path, default=Path("."))
@@ -800,6 +820,8 @@ def main(argv: list[str] | None = None) -> int:
             report_out=args.report_out,
             random_n_trades=args.n_trades,
             seed=args.seed,
+            trade_start=args.trade_start,
+            trade_end=args.trade_end,
         )
         status = "PASS" if passed else "FAIL"
         print(

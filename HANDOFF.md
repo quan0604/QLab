@@ -2,37 +2,36 @@
 
 ## Task hiện tại
 
-**Dữ liệu M1 thật (`data/m1.parquet`) đã nạp xong** (**1.588.433** nến,
-`2021-07-02..2025-12-31`, 0 duplicate, không có 2026) và **`configs/costs.yaml`**
-đã điền spread 2026 thật × 1.25 + commission tạm `0.07`. Sẵn sàng chạy **V0**!
+**V0 PASS** trên `XAUUSD_V0` (`match_rate=0.9746`, `max_price_diff=0.00050`,
+`random_entry_check PASS`). Đang chạy **V1** (`python -m qlab.run v1 --n-perm 100
+--seed 0`) trên Discovery `2021–2023` (thực tế `2021-07-02..2023-12-31`).
 
 ## Đã xong lần này
 
-- Vá `qlab/data.py` (`break_start_hour` làm tròn `+30m` để khớp nến cuối
-  `20:56–20:58` mùa hè của Exness) + test `test_ingest_handles_early_2057_summer_break_utc`
-  (7/7 `test_ingest.py` PASS).
-- Lọc bỏ `3.479` nến gộp D1/H1 trước `2021-07-02 10:06 UTC`, chạy `ingest()`
-  ra `data/m1.parquet` (`1.588.433` dòng) và cập nhật `docs/reports/data_quality.md`.
+- PO tạo custom symbol `XAUUSD_V0` (mở phiên thứ Sáu `00:00–22:00`), import
+  `xauusd_v0_mt5.csv` (`spread=62`), chạy Strategy Tester `2022.10.01–2022.12.31`.
+- Xác nhận ngay trong Contract Spec `XAUUSD` MT5 của PO: **`Phí = 3.5 USD/lô`**
+  mỗi chiều = **`$0.07/oz` khứ hồi** (khớp 100% `configs/costs.yaml`).
+- Thêm `--trade-start`/`--trade-end` vào `qlab.run v0`, sinh trực tiếp
+  `docs/reports/V0.md`: **`V0 PASS: match_rate=0.9746, max_price_diff=0.00050`**
+  (`entry diff = 0.00000`; `sl/tp/exit diff = 0.00050`; `EXIT_CODE=0`).
 
 ## Việc kế tiếp
 
-1. **V0:** PO biên dịch `mql5/QLab_RefEA.mq5` và chạy Strategy Tester trên
-   **`2022-10-01..2022-12-31`** (`InpBrokerUtcOffsetHours=0`, xuất CSV
-   `qlab_ref_ea.csv` về `data/`), rồi mình chạy `python -m qlab.run v0`.
-2. V0 đạt → chạy `v1` → `v2 --unlock-out configs/unlock_validation.json` →
-   commit file unlock → `v3` (chạy 1 lần).
+1. Hoàn tất **V1** (`docs/reports/V1.md`) và báo kết quả đầy đủ cho PO.
+2. Nếu có tổ hợp qua V1 → chạy **V2** → commit `configs/unlock_validation.json`
+   → chạy **V3** (1 lần duy nhất).
 
 ## Đang chờ PO
 
 - Duyệt merge **PR #3 (`rules-v2`)**: `https://github.com/quan0604/QLab/pull/3`.
-- Chạy Strategy Tester `QLab_RefEA.mq5` kỳ **`2022-10-01..2022-12-31`** và lưu
-  `qlab_ref_ea.csv` vào `C:\QLab\data\`.
-- Khi market mở cửa: đặt & đóng 1 lệnh demo `0.01` lot `XAUUSD` để đối chiếu
-  lại `commission_per_oz = 0.07`.
+- Khi market mở cửa: đối chiếu lại `commission_per_oz = 0.07` bằng 1 lệnh demo
+  `0.01` lot (dù contract spec đã ghi rõ `3.5 USD/lot` mỗi chiều).
 
 ## Rủi ro, câu hỏi mở
 
-- Exness MT5 không có M1 thật trước `2021-07-02 10:06 UTC` (đã ghi rõ trong
-  `docs/reports/data_quality.md`).
-- `commission_per_oz = 0.07` là giá trị tạm theo biểu phí chính thức Exness.
+- `H21 UTC` có `model_26x1.25 = 0.05625 < 0.0620` (ngoài phiên, sau `20:00 UTC`).
+- 3 lệnh lệch duy nhất ở V0 (`2022-10-14 09:00`, `2022-10-28 07:15`,
+  `2022-11-03 09:45`) cùng do `t_ns < busy_until_ns` (Python cho vào lại đúng
+  phút lệnh trước đóng).
 - Repo public: luôn kiểm `git status`/`.gitignore` trước mỗi commit.
