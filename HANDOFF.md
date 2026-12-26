@@ -2,38 +2,37 @@
 
 ## Task hiện tại
 
-Đã xong **`rules-v2`** (PR #3 đang mở, chưa merge) và đã điền
-**`configs/costs.yaml`** (spread 2026 thật từ demo Exness × 1.25 + commission
-tạm `0.07`). Đang chờ PO xuất **M1 `2020-10..2025-12`** từ MT5 (`Max bars =
-Unlimited`) để nạp `ingest()` → V0 → V1 → V2 → V3.
+**Dữ liệu M1 thật (`data/m1.parquet`) đã nạp xong** (**1.588.433** nến,
+`2021-07-02..2025-12-31`, 0 duplicate, không có 2026) và **`configs/costs.yaml`**
+đã điền spread 2026 thật × 1.25 + commission tạm `0.07`. Sẵn sàng chạy **V0**!
 
 ## Đã xong lần này
 
-- Mở PR #3 (`rules-v2`, `fd261f5`): Discovery `2021–2023`, Validation
-  `2024–2025`, warmup `2020-10-01`, Holdout 2026 khóa, `v1.years_positive: 2`.
-- Kết nối demo `Exness-MT5Trial7` (`XAUUSD`, contract 100 oz, digits 3):
-  - Lấy `spread_by_hour × 1.25` từ **26.591.842 tick 2026** (`2026-01-05` →
-    `2026-12-17 UTC`, chỉ đọc spread).
-  - Điền tạm `commission_per_oz: 0.07` (biểu phí chính thức Exness Raw Spread,
-    ghi rõ tại `docs/DECISIONS.md` mục 10).
+- Vá `qlab/data.py` (`break_start_hour` làm tròn `+30m` để khớp nến cuối
+  `20:56–20:58` mùa hè của Exness) + test `test_ingest_handles_early_2057_summer_break_utc`
+  (7/7 `test_ingest.py` PASS).
+- Lọc bỏ `3.479` nến gộp D1/H1 trước `2021-07-02 10:06 UTC`, chạy `ingest()`
+  ra `data/m1.parquet` (`1.588.433` dòng) và cập nhật `docs/reports/data_quality.md`.
 
 ## Việc kế tiếp
 
-1. Khi PO chỉnh `Max bars = Unlimited` và xuất M1 `2020-10..2025-12` từ MT5
-   (không có 2026) → chạy `ingest()` → cập nhật `docs/reports/data_quality.md`.
-2. Chạy **V0** trên 1 quý trong `2021–2023` mà demo có đủ M1 → V1 → V2 → commit
-   `configs/unlock_validation.json` → V3 (1 lần).
+1. **V0:** PO biên dịch `mql5/QLab_RefEA.mq5` và chạy Strategy Tester trên
+   **`2022-10-01..2022-12-31`** (`InpBrokerUtcOffsetHours=0`, xuất CSV
+   `qlab_ref_ea.csv` về `data/`), rồi mình chạy `python -m qlab.run v0`.
+2. V0 đạt → chạy `v1` → `v2 --unlock-out configs/unlock_validation.json` →
+   commit file unlock → `v3` (chạy 1 lần).
 
 ## Đang chờ PO
 
-- Duyệt merge PR #3 (`rules-v2`): `https://github.com/quan0604/QLab/pull/3`.
-- Chỉnh MT5 `Max bars in chart = Unlimited`, tải/xuất M1 `2020-10..2025-12`
-  (không có 2026) và đặt trong `data/` (không commit).
+- Duyệt merge **PR #3 (`rules-v2`)**: `https://github.com/quan0604/QLab/pull/3`.
+- Chạy Strategy Tester `QLab_RefEA.mq5` kỳ **`2022-10-01..2022-12-31`** và lưu
+  `qlab_ref_ea.csv` vào `C:\QLab\data\`.
 - Khi market mở cửa: đặt & đóng 1 lệnh demo `0.01` lot `XAUUSD` để đối chiếu
   lại `commission_per_oz = 0.07`.
 
 ## Rủi ro, câu hỏi mở
 
-- `commission_per_oz = 0.07` đang là giá trị tạm theo biểu phí chính thức,
-  cần xác minh bằng lệnh demo thật khi market mở.
+- Exness MT5 không có M1 thật trước `2021-07-02 10:06 UTC` (đã ghi rõ trong
+  `docs/reports/data_quality.md`).
+- `commission_per_oz = 0.07` là giá trị tạm theo biểu phí chính thức Exness.
 - Repo public: luôn kiểm `git status`/`.gitignore` trước mỗi commit.
